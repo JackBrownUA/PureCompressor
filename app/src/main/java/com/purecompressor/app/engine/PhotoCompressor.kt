@@ -26,7 +26,8 @@ import java.io.FileOutputStream
 /**
  * Batch on-device photo compressor supporting:
  * - Quality slider mode (10–95%)
- * - Target File Size mode (binary search on quality + iterative smart downscaling)
+ * - Target File Size mode (binary search on quality + iterative smart downscaling + EXIF reserve & overshoot guard)
+ * - Streaming URI decode & EXIF read (low peak RAM even on 48–200 MP camera photos)
  * - Proper EXIF orientation normalization (no sideways outputs)
  * - Optional EXIF metadata preservation or stripping
  */
@@ -71,6 +72,7 @@ object PhotoCompressor {
         var outputTotal = 0L
         var succeeded = 0
         var failed = 0
+        var lastError: String? = null
 
         emit(BatchProgress(current = 0, total = total, isRunning = true))
 
@@ -87,6 +89,7 @@ object PhotoCompressor {
                     succeeded = succeeded,
                     failed = failed,
                     isRunning = true,
+                    errorMessage = lastError,
                 )
             )
 
@@ -107,23 +110,11 @@ object PhotoCompressor {
                 }
                 succeeded++
             } catch (ce: CancellationException) {
-                emit(
-                    BatchProgress(
-                        current = index,
-                        total = total,
-                        savedBytes = savedBytes,
-                        originalTotalBytes = originalTotal,
-                        outputTotalBytes = outputTotal,
-                        succeeded = succeeded,
-                        failed = failed,
-                        cancelled = true,
-                        isRunning = false,
-                        isFinished = true,
-                    )
-                )
+                // Cancellation state is handled deterministically by the caller/ViewModel.
                 throw ce
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
                 failed++
+                lastError = t.localizedMessage?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName
             }
         }
 
@@ -138,6 +129,7 @@ object PhotoCompressor {
                 failed = failed,
                 isRunning = false,
                 isFinished = true,
+                errorMessage = lastError,
             )
         )
     }.flowOn(Dispatchers.Default)
@@ -155,14 +147,18 @@ object PhotoCompressor {
         targetSizeBytes: Long?,
         preserveExif: Boolean,
     ): SingleResult {
-        val rawBytes = readUriBytes(context, item.uri)
-        val sourceExif = readExifFromBytes(rawBytes)
+        val originalBytes = if (item.sizeBytes > 0L) {
+            item.sizeBytes
+        } else {
+            queryUriByteSize(context, item.uri)
+        }
+        val sourceExif = readExifFromUri(context, item.uri)
         val orientation = sourceExif?.getAttributeInt(
             ExifInterface.TAG_ORIENTATION,
             ExifInterface.ORIENTATION_NORMAL,
         ) ?: ExifInterface.ORIENTATION_NORMAL
 
-        val decoded = decodeSampledBitmap(rawBytes, MAX_INITIAL_EDGE)
+        val decoded = decodeSampledBitmapFromUri(context, item.uri, MAX_INITIAL_EDGE)
             ?: throw IllegalStateException("Cannot decode image: ${item.displayName}")
         val oriented = applyExifOrientation(decoded, orientation)
 
@@ -176,21 +172,44 @@ object PhotoCompressor {
         } else {
             resolvedFormat
         }
+        val shouldWriteExif = preserveExif && sourceExif != null && outputFormat != OutputImageFormat.PNG
 
-        val encodedBytes = try {
+        val finalBytes = try {
             if (mode == PhotoCompressMode.TARGET_SIZE && targetSizeBytes != null && targetSizeBytes > 0L) {
-                compressToTargetSize(oriented, outputFormat, targetSizeBytes)
+                val initialBudget = PhotoCompressionMath.computeTargetBudgetWithExifReserve(
+                    targetBytes = targetSizeBytes,
+                    preserveExif = shouldWriteExif,
+                )
+                val encoded = compressToTargetSize(oriented, outputFormat, initialBudget)
+                val withExif = if (shouldWriteExif) {
+                    applyExifMetadata(context, encoded, sourceExif!!, outputFormat)
+                } else {
+                    encoded
+                }
+
+                // If actual EXIF tags exceeded our reserve and pushed the output over targetBytes,
+                // tighten the budget using the exact measured EXIF overhead and re-encode once.
+                if (shouldWriteExif && withExif.size > targetSizeBytes) {
+                    val actualOverhead = (withExif.size - encoded.size).toLong().coerceAtLeast(0L)
+                    val retryBudget = PhotoCompressionMath.computeAdjustedBudgetAfterExif(
+                        targetBytes = targetSizeBytes,
+                        actualExifOverheadBytes = actualOverhead,
+                    )
+                    val retryEncoded = compressToTargetSize(oriented, outputFormat, retryBudget)
+                    applyExifMetadata(context, retryEncoded, sourceExif!!, outputFormat)
+                } else {
+                    withExif
+                }
             } else {
-                encodeBitmap(oriented, outputFormat, quality)
+                val encoded = encodeBitmap(oriented, outputFormat, quality)
+                if (shouldWriteExif) {
+                    applyExifMetadata(context, encoded, sourceExif!!, outputFormat)
+                } else {
+                    encoded
+                }
             }
         } finally {
             oriented.recycle()
-        }
-
-        val finalBytes = if (preserveExif && sourceExif != null && outputFormat != OutputImageFormat.PNG) {
-            applyExifMetadata(context, encodedBytes, sourceExif, outputFormat)
-        } else {
-            encodedBytes
         }
 
         val outName = PhotoCompressionMath.buildOutputFileName(
@@ -207,41 +226,60 @@ object PhotoCompressor {
         )
 
         return SingleResult(
-            originalBytes = rawBytes.size.toLong(),
+            originalBytes = originalBytes,
             outputBytes = finalBytes.size.toLong(),
         )
     }
 
+    /**
+     * Memory-safe Target File Size encoder: reuses a single ByteArrayOutputStream and stores
+     * only the single best encoded candidate instead of caching every binary-search step.
+     */
     private suspend fun compressToTargetSize(
         source: Bitmap,
         format: OutputImageFormat,
         targetBytes: Long,
     ): ByteArray {
-        val cache = HashMap<Int, ByteArray>()
+        val reusableOut = ByteArrayOutputStream(64 * 1024)
         var currentBitmap = source
         var ownedBitmap = false
-        var bestBytes: ByteArray? = null
+        var bestUnderTarget: ByteArray? = null
+        var bestUnderQuality = -1
+        var smallestAttempt: ByteArray? = null
         var scaleFactor = 1.0
+
+        fun encodeIntoBuffer(bitmap: Bitmap, quality: Int): Int {
+            reusableOut.reset()
+            writeBitmapToStream(bitmap, format, quality, reusableOut)
+            return reusableOut.size()
+        }
 
         try {
             // Up to 6 downscale passes: try full resolution binary search first, then scale down
             repeat(6) { pass ->
                 currentCoroutineContext().ensureActive()
-                cache.clear()
+                bestUnderTarget = null
+                bestUnderQuality = -1
+                smallestAttempt = null
+
                 val search = PhotoCompressionMath.findBestQualityForTarget(
                     targetBytes = targetBytes,
                     minQuality = PhotoCompressionMath.MIN_QUALITY,
                     maxQuality = PhotoCompressionMath.MAX_QUALITY,
                 ) { q ->
-                    val bytes = cache.getOrPut(q) { encodeBitmap(currentBitmap, format, q) }
-                    bytes.size
+                    val size = encodeIntoBuffer(currentBitmap, q)
+                    if (size <= targetBytes && q >= bestUnderQuality) {
+                        bestUnderQuality = q
+                        bestUnderTarget = reusableOut.toByteArray()
+                    }
+                    if (smallestAttempt == null || size < smallestAttempt!!.size) {
+                        smallestAttempt = reusableOut.toByteArray()
+                    }
+                    size
                 }
 
-                val candidate = cache[search.quality] ?: encodeBitmap(currentBitmap, format, search.quality)
-                bestBytes = candidate
-
                 if (search.metTarget) {
-                    return candidate
+                    return bestUnderTarget ?: encodeBitmap(currentBitmap, format, search.quality)
                 }
 
                 // Downscale by 0.78 per pass to hit target cleanly without crushing sharpness
@@ -252,7 +290,7 @@ object PhotoCompressor {
                     scaleFactor = scaleFactor,
                 )
                 if (nextDims.width == currentBitmap.width && nextDims.height == currentBitmap.height) {
-                    return candidate
+                    return smallestAttempt ?: encodeBitmap(currentBitmap, format, PhotoCompressionMath.MIN_QUALITY)
                 }
 
                 val scaled = Bitmap.createScaledBitmap(source, nextDims.width, nextDims.height, true)
@@ -267,7 +305,9 @@ object PhotoCompressor {
                     return encodeBitmap(currentBitmap, format, PhotoCompressionMath.MIN_QUALITY)
                 }
             }
-            return bestBytes ?: encodeBitmap(source, format, PhotoCompressionMath.MIN_QUALITY)
+            return bestUnderTarget
+                ?: smallestAttempt
+                ?: encodeBitmap(source, format, PhotoCompressionMath.MIN_QUALITY)
         } finally {
             if (ownedBitmap && currentBitmap != source && !currentBitmap.isRecycled) {
                 currentBitmap.recycle()
@@ -280,8 +320,18 @@ object PhotoCompressor {
         format: OutputImageFormat,
         quality: Int,
     ): ByteArray {
-        val clamped = quality.coerceIn(PhotoCompressionMath.MIN_QUALITY, PhotoCompressionMath.MAX_QUALITY)
         val out = ByteArrayOutputStream()
+        writeBitmapToStream(bitmap, format, quality, out)
+        return out.toByteArray()
+    }
+
+    private fun writeBitmapToStream(
+        bitmap: Bitmap,
+        format: OutputImageFormat,
+        quality: Int,
+        out: ByteArrayOutputStream,
+    ) {
+        val clamped = quality.coerceIn(PhotoCompressionMath.MIN_QUALITY, PhotoCompressionMath.MAX_QUALITY)
         val compressFormat = when (format) {
             OutputImageFormat.JPG -> Bitmap.CompressFormat.JPEG
             OutputImageFormat.PNG -> Bitmap.CompressFormat.PNG
@@ -294,21 +344,30 @@ object PhotoCompressor {
         }
         val effectiveQuality = if (format == OutputImageFormat.PNG) 100 else clamped
         bitmap.compress(compressFormat, effectiveQuality, out)
-        return out.toByteArray()
     }
 
-    internal fun readUriBytes(context: Context, uri: Uri): ByteArray {
-        return context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: throw IllegalStateException("Cannot read input URI: $uri")
+    internal fun queryUriByteSize(context: Context, uri: Uri): Long {
+        return runCatching {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                if (afd.length >= 0L) afd.length else 0L
+            } ?: 0L
+        }.getOrDefault(0L)
     }
 
-    internal fun readExifFromBytes(bytes: ByteArray): ExifInterface? {
-        return runCatching { ExifInterface(bytes.inputStream()) }.getOrNull()
+    internal fun readExifFromUri(context: Context, uri: Uri): ExifInterface? {
+        return runCatching {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                ExifInterface(stream)
+            }
+        }.getOrNull()
     }
 
-    internal fun decodeSampledBitmap(bytes: ByteArray, maxEdge: Int): Bitmap? {
+    internal fun decodeSampledBitmapFromUri(context: Context, uri: Uri, maxEdge: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, bounds)
+        } ?: return null
+
         var sampleSize = 1
         while (bounds.outWidth / sampleSize > maxEdge || bounds.outHeight / sampleSize > maxEdge) {
             sampleSize *= 2
@@ -317,7 +376,9 @@ object PhotoCompressor {
             inSampleSize = sampleSize
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+        return context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, opts)
+        }
     }
 
     internal fun applyExifOrientation(bitmap: Bitmap, exifOrientation: Int): Bitmap {

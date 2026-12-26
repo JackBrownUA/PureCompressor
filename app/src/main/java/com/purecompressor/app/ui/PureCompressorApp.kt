@@ -16,7 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,16 +24,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.purecompressor.app.PureCompressorViewModel
 import com.purecompressor.app.SettingsStore
 import com.purecompressor.app.ThemeMode
 
 @Composable
 fun PureCompressorApp(
     settingsStore: SettingsStore,
+    viewModel: PureCompressorViewModel,
     onDarkThemeChanged: (Boolean) -> Unit,
 ) {
-    val themeMode by settingsStore.themeMode.collectAsState()
-    val preserveExif by settingsStore.preserveExif.collectAsState()
+    val themeMode by settingsStore.themeMode.collectAsStateWithLifecycle()
+    val preserveExif by settingsStore.preserveExif.collectAsStateWithLifecycle()
+    val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
+    val photoState by viewModel.photoState.collectAsStateWithLifecycle()
+    val videoState by viewModel.videoState.collectAsStateWithLifecycle()
+    val convertState by viewModel.convertState.collectAsStateWithLifecycle()
+
     val systemDark = isSystemInDarkTheme()
     val isDark = when (themeMode) {
         ThemeMode.SYSTEM -> systemDark
@@ -46,7 +53,6 @@ fun PureCompressorApp(
     }
 
     val palette = if (isDark) GlassPalettes.Dark else GlassPalettes.Light
-    var selectedTab by remember { mutableStateOf(MainTab.PHOTO) }
     var showSettings by remember { mutableStateOf(false) }
 
     val backdropBrush = remember(palette) {
@@ -101,12 +107,43 @@ fun PureCompressorApp(
                         when (tab) {
                             MainTab.PHOTO -> PhotoCompressScreen(
                                 palette = palette,
+                                state = photoState,
                                 preserveExif = preserveExif,
+                                onPhotosPicked = viewModel::onPhotosPicked,
+                                onFolderPicked = viewModel::onPhotoFolderPicked,
+                                onClear = viewModel::clearPhotos,
+                                onModeChange = viewModel::setPhotoMode,
+                                onQualityChange = viewModel::setPhotoQuality,
+                                onTargetInputChange = viewModel::setPhotoTargetInput,
+                                onTargetUnitChange = viewModel::setPhotoTargetUnit,
+                                onStart = { viewModel.startPhotoCompression(preserveExif) },
+                                onCancel = viewModel::cancelPhotoCompression,
+                                onDismissProgress = viewModel::dismissPhotoProgress,
                             )
-                            MainTab.VIDEO -> VideoCompressScreen(palette = palette)
+                            MainTab.VIDEO -> VideoCompressScreen(
+                                palette = palette,
+                                state = videoState,
+                                onVideosPicked = viewModel::onVideosPicked,
+                                onFolderPicked = viewModel::onVideoFolderPicked,
+                                onClear = viewModel::clearVideos,
+                                onPresetChange = viewModel::setVideoPreset,
+                                onCodecChange = viewModel::setVideoCodec,
+                                onStart = viewModel::startVideoCompression,
+                                onCancel = viewModel::cancelVideoCompression,
+                                onDismissProgress = viewModel::dismissVideoProgress,
+                            )
                             MainTab.CONVERT -> FormatConvertScreen(
                                 palette = palette,
+                                state = convertState,
                                 preserveExif = preserveExif,
+                                onPhotosPicked = viewModel::onConvertPhotosPicked,
+                                onFolderPicked = viewModel::onConvertFolderPicked,
+                                onClear = viewModel::clearConvertPhotos,
+                                onFormatChange = viewModel::setConvertFormat,
+                                onQualityChange = viewModel::setConvertQuality,
+                                onStart = { viewModel.startFormatConversion(preserveExif) },
+                                onCancel = viewModel::cancelFormatConversion,
+                                onDismissProgress = viewModel::dismissConvertProgress,
                             )
                         }
                     }
@@ -118,7 +155,7 @@ fun PureCompressorApp(
             LiquidFloatingBottomNav(
                 palette = palette,
                 selectedTab = selectedTab,
-                onSelect = { selectedTab = it },
+                onSelect = viewModel::selectTab,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()

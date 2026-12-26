@@ -1,5 +1,6 @@
 package com.purecompressor.app.ui
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,70 +19,44 @@ import androidx.compose.material.icons.rounded.VideoSettings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.purecompressor.app.SettingsStore
-import com.purecompressor.app.data.BatchProgress
-import com.purecompressor.app.data.MediaKind
-import com.purecompressor.app.data.SafFolderScanner
-import com.purecompressor.app.data.SelectedMediaItem
+import com.purecompressor.app.VideoUiState
 import com.purecompressor.app.data.VideoCodecOption
 import com.purecompressor.app.data.VideoPreset
-import com.purecompressor.app.engine.VideoCompressor
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 @Composable
 fun VideoCompressScreen(
     palette: GlassPalette,
+    state: VideoUiState,
+    onVideosPicked: (List<Uri>) -> Unit,
+    onFolderPicked: (Uri?) -> Unit,
+    onClear: () -> Unit,
+    onPresetChange: (VideoPreset) -> Unit,
+    onCodecChange: (VideoCodecOption) -> Unit,
+    onStart: () -> Unit,
+    onCancel: () -> Unit,
+    onDismissProgress: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-
-    var selectedItems by remember { mutableStateOf<List<SelectedMediaItem>>(emptyList()) }
-    var isScanningFolder by remember { mutableStateOf(false) }
-    var preset by remember { mutableStateOf(VideoPreset.BALANCED) }
-    var codec by remember { mutableStateOf(VideoCodecOption.H264) }
-    var progress by remember { mutableStateOf(BatchProgress()) }
-    var activeJob by remember { mutableStateOf<Job?>(null) }
-
     val videoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 25),
     ) { uris ->
-        if (uris.isNotEmpty()) {
-            scope.launch {
-                val items = SafFolderScanner.resolvePickedUris(context, uris, MediaKind.VIDEO)
-                selectedItems = items
-                progress = BatchProgress()
-            }
-        }
+        onVideosPicked(uris)
     }
 
     val folderPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
     ) { treeUri ->
-        if (treeUri != null) {
-            isScanningFolder = true
-            scope.launch {
-                val items = SafFolderScanner.scanFolder(context, treeUri, MediaKind.VIDEO)
-                selectedItems = items
-                isScanningFolder = false
-                progress = BatchProgress()
-            }
-        }
+        onFolderPicked(treeUri)
     }
 
-    val totalBytes = remember(selectedItems) { selectedItems.sumOf { it.sizeBytes } }
+    val totalBytes = remember(state.selectedItems) { state.selectedItems.sumOf { it.sizeBytes } }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -91,11 +66,12 @@ fun VideoCompressScreen(
             palette = palette,
             title = "Video Compressor",
             subtitle = "Hardware-accelerated Media3 Transformer. No bulky FFmpeg.",
-            selectedCount = selectedItems.size,
+            selectedCount = state.selectedItems.size,
             selectedTotalBytes = totalBytes,
             itemNoun = "video",
-            isScanning = isScanningFolder,
-            enabled = !progress.isRunning,
+            isScanning = state.isScanningFolder,
+            emptyFolderMessage = state.emptyFolderMessage,
+            enabled = !state.progress.isRunning,
             pickMediaIcon = Icons.Rounded.VideoLibrary,
             pickMediaLabel = "Select Videos",
             onPickMedia = {
@@ -104,10 +80,7 @@ fun VideoCompressScreen(
                 )
             },
             onPickFolder = { folderPicker.launch(null) },
-            onClear = {
-                selectedItems = emptyList()
-                progress = BatchProgress()
-            },
+            onClear = onClear,
         )
 
         LiquidGlassCard(palette = palette) {
@@ -124,13 +97,13 @@ fun VideoCompressScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 VideoPreset.entries.forEach { option ->
-                    val isSelected = preset == option
+                    val isSelected = state.preset == option
                     TactileGlassPill(
-                        onClick = { preset = option },
+                        onClick = { onPresetChange(option) },
                         palette = palette,
                         accentColor = palette.green,
                         selected = isSelected,
-                        enabled = !progress.isRunning,
+                        enabled = !state.progress.isRunning,
                         cornerRadiusDp = 16,
                         modifier = Modifier
                             .weight(1f)
@@ -169,13 +142,13 @@ fun VideoCompressScreen(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     VideoCodecOption.entries.forEach { option ->
-                        val isSelected = codec == option
+                        val isSelected = state.codec == option
                         TactileGlassPill(
-                            onClick = { codec = option },
+                            onClick = { onCodecChange(option) },
                             palette = palette,
                             accentColor = palette.blue,
                             selected = isSelected,
-                            enabled = !progress.isRunning,
+                            enabled = !state.progress.isRunning,
                             cornerRadiusDp = 14,
                             modifier = Modifier.height(34.dp),
                         ) {
@@ -193,28 +166,16 @@ fun VideoCompressScreen(
 
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Target: ${preset.shortSpec} • ~${preset.targetBitrateBps / 1_000_000f} Mbps • AAC audio",
+                text = "Target: ${state.preset.shortSpec} • ~${state.preset.targetBitrateBps / 1_000_000f} Mbps • AAC audio",
                 color = palette.subtext,
                 fontSize = 11.5.sp,
             )
         }
 
         AppleTactileButton(
-            onClick = {
-                activeJob?.cancel()
-                activeJob = scope.launch {
-                    VideoCompressor.compressBatch(
-                        context = context,
-                        items = selectedItems,
-                        preset = preset,
-                        codec = codec,
-                    ).collect { state ->
-                        progress = state
-                    }
-                }
-            },
+            onClick = onStart,
             containerColor = palette.green,
-            enabled = selectedItems.isNotEmpty() && !progress.isRunning,
+            enabled = state.selectedItems.isNotEmpty() && !state.progress.isRunning,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(54.dp),
@@ -227,10 +188,10 @@ fun VideoCompressScreen(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (selectedItems.isEmpty()) {
+                    text = if (state.selectedItems.isEmpty()) {
                         "Compress Video"
                     } else {
-                        "Compress ${selectedItems.size} Video${if (selectedItems.size == 1) "" else "s"}"
+                        "Compress ${state.selectedItems.size} Video${if (state.selectedItems.size == 1) "" else "s"}"
                     },
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.Bold,
@@ -239,12 +200,12 @@ fun VideoCompressScreen(
         }
 
         BatchProgressCard(
-            progress = progress,
+            progress = state.progress,
             palette = palette,
             outputFolderLabel = SettingsStore.VIDEO_OUTPUT_FOLDER,
             showItemPercent = true,
-            onCancel = { activeJob?.cancel() },
-            onDismiss = { progress = BatchProgress() },
+            onCancel = onCancel,
+            onDismiss = onDismissProgress,
         )
     }
 }

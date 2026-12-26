@@ -132,4 +132,40 @@ class PhotoCompressionMathTest {
         assertEquals(60, PhotoCompressionMath.savedPercent(1000L, 400L))
         assertEquals(0, PhotoCompressionMath.savedPercent(1000L, 1200L))
     }
+
+    @Test
+    fun exifReserveBudget_reservesHeadroomAndCapsAt20Percent() {
+        val target500Kb = 500L * 1024L
+        // EXIF stripped: full budget available
+        assertEquals(
+            target500Kb,
+            PhotoCompressionMath.computeTargetBudgetWithExifReserve(target500Kb, preserveExif = false),
+        )
+        // EXIF kept on 500 KB: subtracts 24 KB default reserve
+        assertEquals(
+            target500Kb - PhotoCompressionMath.DEFAULT_EXIF_RESERVE_BYTES,
+            PhotoCompressionMath.computeTargetBudgetWithExifReserve(target500Kb, preserveExif = true),
+        )
+        // Tiny 50 KB target: capped at 20% (10 KB) so budget stays 40 KB
+        val target50Kb = 50L * 1024L
+        assertEquals(
+            40L * 1024L,
+            PhotoCompressionMath.computeTargetBudgetWithExifReserve(target50Kb, preserveExif = true),
+        )
+    }
+
+    @Test
+    fun adjustedBudgetAfterExif_subtractsMeasuredOverheadAndFloorsAtHalf() {
+        val target = 500L * 1024L
+        val overhead = 40L * 1024L
+        assertEquals(
+            target - overhead - PhotoCompressionMath.EXIF_RETRY_SAFETY_PAD_BYTES,
+            PhotoCompressionMath.computeAdjustedBudgetAfterExif(target, overhead),
+        )
+        // Pathological huge EXIF tag never collapses budget below half of target
+        assertEquals(
+            target / 2L,
+            PhotoCompressionMath.computeAdjustedBudgetAfterExif(target, target * 2L),
+        )
+    }
 }

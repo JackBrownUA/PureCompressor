@@ -66,6 +66,7 @@ object VideoCompressor {
         var outputTotal = 0L
         var succeeded = 0
         var failed = 0
+        var lastError: String? = null
         var activeTransformer: Transformer? = null
         val mainHandler = Handler(Looper.getMainLooper())
 
@@ -86,6 +87,7 @@ object VideoCompressor {
                         succeeded = succeeded,
                         failed = failed,
                         isRunning = true,
+                        errorMessage = lastError,
                     )
                 )
 
@@ -115,6 +117,7 @@ object VideoCompressor {
                                     succeeded = succeeded,
                                     failed = failed,
                                     isRunning = true,
+                                    errorMessage = lastError,
                                 )
                             )
                         },
@@ -142,24 +145,11 @@ object VideoCompressor {
                     succeeded++
                 } catch (ce: CancellationException) {
                     tmpOutput.delete()
-                    trySend(
-                        BatchProgress(
-                            current = index,
-                            total = total,
-                            savedBytes = savedBytes,
-                            originalTotalBytes = originalTotal,
-                            outputTotalBytes = outputTotal,
-                            succeeded = succeeded,
-                            failed = failed,
-                            cancelled = true,
-                            isRunning = false,
-                            isFinished = true,
-                        )
-                    )
                     close()
-                    return@callbackFlow
+                    throw ce
                 } catch (t: Throwable) {
                     failed++
+                    lastError = t.localizedMessage?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName
                     trySend(
                         BatchProgress(
                             current = index + 1,
@@ -171,7 +161,7 @@ object VideoCompressor {
                             succeeded = succeeded,
                             failed = failed,
                             isRunning = true,
-                            errorMessage = t.message,
+                            errorMessage = lastError,
                         )
                     )
                 } finally {
@@ -192,26 +182,14 @@ object VideoCompressor {
                     failed = failed,
                     isRunning = false,
                     isFinished = true,
+                    errorMessage = lastError,
                 )
             )
             close()
-        } catch (_: CancellationException) {
+        } catch (ce: CancellationException) {
             mainHandler.post { activeTransformer?.cancel() }
-            trySend(
-                BatchProgress(
-                    current = succeeded + failed,
-                    total = total,
-                    savedBytes = savedBytes,
-                    originalTotalBytes = originalTotal,
-                    outputTotalBytes = outputTotal,
-                    succeeded = succeeded,
-                    failed = failed,
-                    cancelled = true,
-                    isRunning = false,
-                    isFinished = true,
-                )
-            )
             close()
+            throw ce
         }
 
         awaitClose {

@@ -1,5 +1,6 @@
 package com.purecompressor.app.ui
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,111 +26,80 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.purecompressor.app.PhotoUiState
 import com.purecompressor.app.SettingsStore
-import com.purecompressor.app.data.BatchProgress
-import com.purecompressor.app.data.MediaKind
 import com.purecompressor.app.data.PhotoCompressMode
-import com.purecompressor.app.data.SafFolderScanner
-import com.purecompressor.app.data.SelectedMediaItem
 import com.purecompressor.app.data.SizeUnit
 import com.purecompressor.app.engine.PhotoCompressionMath
-import com.purecompressor.app.engine.PhotoCompressor
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 @Composable
 fun PhotoCompressScreen(
     palette: GlassPalette,
+    state: PhotoUiState,
     preserveExif: Boolean,
+    onPhotosPicked: (List<Uri>) -> Unit,
+    onFolderPicked: (Uri?) -> Unit,
+    onClear: () -> Unit,
+    onModeChange: (PhotoCompressMode) -> Unit,
+    onQualityChange: (Float) -> Unit,
+    onTargetInputChange: (String) -> Unit,
+    onTargetUnitChange: (SizeUnit) -> Unit,
+    onStart: () -> Unit,
+    onCancel: () -> Unit,
+    onDismissProgress: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-
-    var selectedItems by remember { mutableStateOf<List<SelectedMediaItem>>(emptyList()) }
-    var isScanningFolder by remember { mutableStateOf(false) }
-    var mode by remember { mutableStateOf(PhotoCompressMode.QUALITY) }
-    var quality by remember { mutableFloatStateOf(80f) }
-    var targetInput by remember { mutableStateOf("500") }
-    var targetUnit by remember { mutableStateOf(SizeUnit.KB) }
-    var progress by remember { mutableStateOf(BatchProgress()) }
-    var activeJob by remember { mutableStateOf<Job?>(null) }
-
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 100),
     ) { uris ->
-        if (uris.isNotEmpty()) {
-            scope.launch {
-                val items = SafFolderScanner.resolvePickedUris(context, uris, MediaKind.IMAGE)
-                selectedItems = items
-                progress = BatchProgress()
-            }
-        }
+        onPhotosPicked(uris)
     }
 
     val folderPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
     ) { treeUri ->
-        if (treeUri != null) {
-            isScanningFolder = true
-            scope.launch {
-                val items = SafFolderScanner.scanFolder(context, treeUri, MediaKind.IMAGE)
-                selectedItems = items
-                isScanningFolder = false
-                progress = BatchProgress()
-            }
-        }
+        onFolderPicked(treeUri)
     }
 
-    val targetBytes = remember(targetInput, targetUnit) {
-        PhotoCompressionMath.parseTargetSizeBytes(targetInput, targetUnit)
+    val targetBytes = remember(state.targetInput, state.targetUnit) {
+        PhotoCompressionMath.parseTargetSizeBytes(state.targetInput, state.targetUnit)
     }
-    val totalSelectedBytes = remember(selectedItems) { selectedItems.sumOf { it.sizeBytes } }
-    val canStart = selectedItems.isNotEmpty() && !progress.isRunning &&
-        (mode == PhotoCompressMode.QUALITY || targetBytes != null)
+    val totalSelectedBytes = remember(state.selectedItems) { state.selectedItems.sumOf { it.sizeBytes } }
+    val canStart = state.selectedItems.isNotEmpty() && !state.progress.isRunning &&
+        (state.mode == PhotoCompressMode.QUALITY || targetBytes != null)
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Source picker card
         MediaSelectionCard(
             palette = palette,
             title = "Photo Compressor",
             subtitle = "Pick photos or an entire album folder. Originals stay untouched.",
-            selectedCount = selectedItems.size,
+            selectedCount = state.selectedItems.size,
             selectedTotalBytes = totalSelectedBytes,
             itemNoun = "photo",
-            isScanning = isScanningFolder,
-            enabled = !progress.isRunning,
+            isScanning = state.isScanningFolder,
+            emptyFolderMessage = state.emptyFolderMessage,
+            enabled = !state.progress.isRunning,
             onPickMedia = {
                 photoPicker.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                 )
             },
             onPickFolder = { folderPicker.launch(null) },
-            onClear = {
-                selectedItems = emptyList()
-                progress = BatchProgress()
-            },
+            onClear = onClear,
             pickMediaIcon = Icons.Rounded.Collections,
             pickMediaLabel = "Select Photos",
         )
 
-        // Mode & settings card
         LiquidGlassCard(palette = palette) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -157,13 +127,13 @@ fun PhotoCompressScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 PhotoCompressMode.entries.forEach { option ->
-                    val isSelected = mode == option
+                    val isSelected = state.mode == option
                     TactileGlassPill(
-                        onClick = { mode = option },
+                        onClick = { onModeChange(option) },
                         palette = palette,
                         accentColor = palette.blue,
                         selected = isSelected,
-                        enabled = !progress.isRunning,
+                        enabled = !state.progress.isRunning,
                         cornerRadiusDp = 16,
                         modifier = Modifier
                             .weight(1f)
@@ -181,7 +151,7 @@ fun PhotoCompressScreen(
 
             Spacer(Modifier.height(16.dp))
 
-            if (mode == PhotoCompressMode.QUALITY) {
+            if (state.mode == PhotoCompressMode.QUALITY) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -194,17 +164,17 @@ fun PhotoCompressScreen(
                         fontWeight = FontWeight.Medium,
                     )
                     Text(
-                        text = "${quality.toInt()}%",
+                        text = "${state.quality.toInt()}%",
                         color = palette.green,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
                 Slider(
-                    value = quality,
-                    onValueChange = { quality = it },
+                    value = state.quality,
+                    onValueChange = onQualityChange,
                     valueRange = 10f..95f,
-                    enabled = !progress.isRunning,
+                    enabled = !state.progress.isRunning,
                     colors = SliderDefaults.colors(
                         thumbColor = palette.green,
                         activeTrackColor = palette.green,
@@ -232,14 +202,14 @@ fun PhotoCompressScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     OutlinedTextField(
-                        value = targetInput,
+                        value = state.targetInput,
                         onValueChange = { input ->
                             if (input.length <= 7 && input.all { it.isDigit() || it == '.' || it == ',' }) {
-                                targetInput = input
+                                onTargetInputChange(input)
                             }
                         },
                         singleLine = true,
-                        enabled = !progress.isRunning,
+                        enabled = !state.progress.isRunning,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         shape = RoundedCornerShape(14.dp),
                         isError = targetBytes == null,
@@ -253,13 +223,13 @@ fun PhotoCompressScreen(
                         modifier = Modifier.weight(1f),
                     )
                     SizeUnit.entries.forEach { unit ->
-                        val selected = targetUnit == unit
+                        val selected = state.targetUnit == unit
                         TactileGlassPill(
-                            onClick = { targetUnit = unit },
+                            onClick = { onTargetUnitChange(unit) },
                             palette = palette,
                             accentColor = palette.green,
                             selected = selected,
-                            enabled = !progress.isRunning,
+                            enabled = !state.progress.isRunning,
                             cornerRadiusDp = 14,
                             modifier = Modifier
                                 .width(58.dp)
@@ -286,16 +256,16 @@ fun PhotoCompressScreen(
                         Triple("2 MB", "2", SizeUnit.MB),
                     )
                     quickPresets.forEach { (label, value, unit) ->
-                        val isMatch = targetInput == value && targetUnit == unit
+                        val isMatch = state.targetInput == value && state.targetUnit == unit
                         TactileGlassPill(
                             onClick = {
-                                targetInput = value
-                                targetUnit = unit
+                                onTargetInputChange(value)
+                                onTargetUnitChange(unit)
                             },
                             palette = palette,
                             accentColor = palette.blue,
                             selected = isMatch,
-                            enabled = !progress.isRunning,
+                            enabled = !state.progress.isRunning,
                             cornerRadiusDp = 12,
                             modifier = Modifier
                                 .weight(1f)
@@ -313,23 +283,8 @@ fun PhotoCompressScreen(
             }
         }
 
-        // Action button
         AppleTactileButton(
-            onClick = {
-                activeJob?.cancel()
-                activeJob = scope.launch {
-                    PhotoCompressor.compressBatch(
-                        context = context,
-                        items = selectedItems,
-                        mode = mode,
-                        quality = quality.toInt(),
-                        targetSizeBytes = targetBytes,
-                        preserveExif = preserveExif,
-                    ).collect { state ->
-                        progress = state
-                    }
-                }
-            },
+            onClick = onStart,
             containerColor = palette.green,
             enabled = canStart,
             modifier = Modifier
@@ -344,10 +299,10 @@ fun PhotoCompressScreen(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (selectedItems.isEmpty()) {
+                    text = if (state.selectedItems.isEmpty()) {
                         "Compress Photos"
                     } else {
-                        "Compress ${selectedItems.size} Photo${if (selectedItems.size == 1) "" else "s"}"
+                        "Compress ${state.selectedItems.size} Photo${if (state.selectedItems.size == 1) "" else "s"}"
                     },
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.Bold,
@@ -356,11 +311,11 @@ fun PhotoCompressScreen(
         }
 
         BatchProgressCard(
-            progress = progress,
+            progress = state.progress,
             palette = palette,
             outputFolderLabel = SettingsStore.PHOTO_OUTPUT_FOLDER,
-            onCancel = { activeJob?.cancel() },
-            onDismiss = { progress = BatchProgress() },
+            onCancel = onCancel,
+            onDismiss = onDismissProgress,
         )
     }
 }
@@ -374,6 +329,7 @@ internal fun MediaSelectionCard(
     selectedTotalBytes: Long,
     itemNoun: String,
     isScanning: Boolean,
+    emptyFolderMessage: String?,
     enabled: Boolean,
     pickMediaIcon: androidx.compose.ui.graphics.vector.ImageVector,
     pickMediaLabel: String,
@@ -500,6 +456,14 @@ internal fun MediaSelectionCard(
                     }
                 }
             }
+        } else if (!emptyFolderMessage.isNullOrBlank()) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = emptyFolderMessage,
+                color = palette.amber,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
         }
     }
 }

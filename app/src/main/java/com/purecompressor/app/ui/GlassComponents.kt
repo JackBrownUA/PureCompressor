@@ -219,6 +219,7 @@ fun TactileGlassPill(
     val currentOnClick by rememberUpdatedState(onClick)
     val currentEnabled by rememberUpdatedState(enabled)
     var pressed by remember { mutableStateOf(false) }
+    var pillSize by remember { mutableStateOf(IntSize.Zero) }
 
     val pressSpring by animateFloatAsState(
         targetValue = if (pressed && enabled) 1f else 0f,
@@ -252,6 +253,7 @@ fun TactileGlassPill(
 
     Surface(
         modifier = modifier
+            .onSizeChanged { pillSize = it }
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 this.selected = selected
@@ -270,6 +272,7 @@ fun TactileGlassPill(
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    val slopPx = 18.dp.toPx()
                     pressed = true
                     var cancelled = false
                     try {
@@ -278,7 +281,10 @@ fun TactileGlassPill(
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (change.isConsumed) cancelled = true
                             if (!change.pressed) {
-                                if (!cancelled && currentEnabled) {
+                                val p = change.position
+                                val inside = p.x in -slopPx..(pillSize.width + slopPx) &&
+                                    p.y in -slopPx..(pillSize.height + slopPx)
+                                if (!cancelled && inside && currentEnabled) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     currentOnClick()
                                 }

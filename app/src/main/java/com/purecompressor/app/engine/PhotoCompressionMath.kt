@@ -17,6 +17,39 @@ object PhotoCompressionMath {
     const val MIN_QUALITY = 10
     const val MAX_QUALITY = 95
     const val MIN_DIMENSION_PX = 240
+    const val DEFAULT_EXIF_RESERVE_BYTES = 24L * 1024L
+    const val EXIF_RETRY_SAFETY_PAD_BYTES = 2L * 1024L
+
+    /**
+     * Reserves headroom for EXIF metadata so Target File Size outputs don't overshoot
+     * after metadata tags are written back into the encoded file.
+     * Caps the reserve at 20% of [targetBytes] so small targets remain achievable.
+     */
+    fun computeTargetBudgetWithExifReserve(
+        targetBytes: Long,
+        preserveExif: Boolean,
+        estimatedExifOverheadBytes: Long = DEFAULT_EXIF_RESERVE_BYTES,
+    ): Long {
+        val safeTarget = targetBytes.coerceAtLeast(1L)
+        if (!preserveExif) return safeTarget
+        val maxReserve = (safeTarget * 0.20).toLong()
+        val reserve = min(estimatedExifOverheadBytes.coerceAtLeast(0L), maxReserve)
+        return (safeTarget - reserve).coerceAtLeast(1L)
+    }
+
+    /**
+     * Computes a tightened target budget after measuring actual EXIF overhead
+     * when the first EXIF-preserved output exceeded [targetBytes].
+     */
+    fun computeAdjustedBudgetAfterExif(
+        targetBytes: Long,
+        actualExifOverheadBytes: Long,
+    ): Long {
+        val safeTarget = targetBytes.coerceAtLeast(1L)
+        val overhead = actualExifOverheadBytes.coerceAtLeast(0L)
+        val subtracted = safeTarget - overhead - EXIF_RETRY_SAFETY_PAD_BYTES
+        return subtracted.coerceAtLeast((safeTarget / 2L).coerceAtLeast(1L))
+    }
 
     data class QualitySearchResult(
         val quality: Int,

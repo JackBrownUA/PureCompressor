@@ -11,12 +11,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModelProvider
 import com.purecompressor.app.ui.PureCompressorApp
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val settingsStore = SettingsStore(applicationContext)
+        val viewModel = ViewModelProvider(this)[PureCompressorViewModel::class.java]
         enableEdgeToEdge()
 
         setContent {
@@ -33,6 +35,7 @@ class MainActivity : ComponentActivity() {
 
             PureCompressorApp(
                 settingsStore = settingsStore,
+                viewModel = viewModel,
                 onDarkThemeChanged = { isDark = it },
             )
         }

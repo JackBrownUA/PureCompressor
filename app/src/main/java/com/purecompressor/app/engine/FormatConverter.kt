@@ -16,8 +16,8 @@ import kotlinx.coroutines.flow.flowOn
 
 /**
  * Batch image format converter supporting JPG, PNG, and WebP
- * with configurable quality for lossy formats, EXIF orientation fix,
- * and optional EXIF preservation/stripping.
+ * with configurable quality for lossy formats, streaming low-RAM decode,
+ * EXIF orientation fix, optional EXIF preservation/stripping, and error reporting.
  */
 object FormatConverter {
 
@@ -36,6 +36,7 @@ object FormatConverter {
         var outputTotal = 0L
         var succeeded = 0
         var failed = 0
+        var lastError: String? = null
 
         emit(BatchProgress(current = 0, total = total, isRunning = true))
 
@@ -52,18 +53,23 @@ object FormatConverter {
                     succeeded = succeeded,
                     failed = failed,
                     isRunning = true,
+                    errorMessage = lastError,
                 )
             )
 
             try {
-                val rawBytes = PhotoCompressor.readUriBytes(context, item.uri)
-                val sourceExif = PhotoCompressor.readExifFromBytes(rawBytes)
+                val origBytes = if (item.sizeBytes > 0L) {
+                    item.sizeBytes
+                } else {
+                    PhotoCompressor.queryUriByteSize(context, item.uri)
+                }
+                val sourceExif = PhotoCompressor.readExifFromUri(context, item.uri)
                 val orientation = sourceExif?.getAttributeInt(
                     ExifInterface.TAG_ORIENTATION,
                     ExifInterface.ORIENTATION_NORMAL,
                 ) ?: ExifInterface.ORIENTATION_NORMAL
 
-                val decoded = PhotoCompressor.decodeSampledBitmap(rawBytes, MAX_DECODE_EDGE)
+                val decoded = PhotoCompressor.decodeSampledBitmapFromUri(context, item.uri, MAX_DECODE_EDGE)
                     ?: throw IllegalStateException("Cannot decode ${item.displayName}")
                 val oriented = PhotoCompressor.applyExifOrientation(decoded, orientation)
 
@@ -99,32 +105,19 @@ object FormatConverter {
                     mimeType = targetFormat.mimeType,
                 )
 
-                val itemOrig = if (item.sizeBytes > 0L) item.sizeBytes else rawBytes.size.toLong()
                 val itemOut = finalBytes.size.toLong()
-                originalTotal += itemOrig
+                originalTotal += origBytes
                 outputTotal += itemOut
-                if (itemOrig > itemOut) {
-                    savedBytes += (itemOrig - itemOut)
+                if (origBytes > itemOut) {
+                    savedBytes += (origBytes - itemOut)
                 }
                 succeeded++
             } catch (ce: CancellationException) {
-                emit(
-                    BatchProgress(
-                        current = index,
-                        total = total,
-                        savedBytes = savedBytes,
-                        originalTotalBytes = originalTotal,
-                        outputTotalBytes = outputTotal,
-                        succeeded = succeeded,
-                        failed = failed,
-                        cancelled = true,
-                        isRunning = false,
-                        isFinished = true,
-                    )
-                )
+                // Cancellation state is handled deterministically by the caller/ViewModel.
                 throw ce
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
                 failed++
+                lastError = t.localizedMessage?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName
             }
         }
 
@@ -139,6 +132,7 @@ object FormatConverter {
                 failed = failed,
                 isRunning = false,
                 isFinished = true,
+                errorMessage = lastError,
             )
         )
     }.flowOn(Dispatchers.Default)
