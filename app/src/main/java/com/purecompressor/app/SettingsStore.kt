@@ -1,14 +1,15 @@
 package com.purecompressor.app
 
 import android.content.Context
+import androidx.annotation.StringRes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-enum class ThemeMode(val key: String, val label: String) {
-    SYSTEM("system", "System"),
-    DARK("dark", "Dark"),
-    LIGHT("light", "Light"),
+enum class ThemeMode(val key: String, @StringRes val labelRes: Int) {
+    SYSTEM("system", R.string.theme_system),
+    DARK("dark", R.string.theme_dark),
+    LIGHT("light", R.string.theme_light),
     ;
 
     companion object {

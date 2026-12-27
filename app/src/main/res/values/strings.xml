@@ -1,4 +1,118 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">PureCompressor</string>
+    <!-- Brand & non-translatable -->
+    <string name="app_name" translatable="false">PureCompressor</string>
+    <string name="about_footer" translatable="false">Crafted by JackBrownUA • Powered by Gemini</string>
+
+    <!-- Header & Navigation -->
+    <string name="header_subtitle">100% Offline • Zero Ads</string>
+    <string name="cd_settings">Settings</string>
+    <string name="cd_cancel">Cancel</string>
+    <string name="tab_photos">Photos</string>
+    <string name="tab_video">Video</string>
+    <string name="tab_convert">Convert</string>
+
+    <!-- Common Selection & Actions -->
+    <string name="action_pick_folder">Pick Folder</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="scanning_folder">Scanning folder…</string>
+    <string name="empty_folder_photos">No photos found in the selected folder.</string>
+    <string name="empty_folder_videos">No videos found in the selected folder.</string>
+    <string name="selection_with_size">%1$s • %2$s</string>
+
+    <plurals name="photos_selected">
+        <item quantity="one">%1$d photo selected</item>
+        <item quantity="other">%1$d photos selected</item>
+    </plurals>
+    <plurals name="videos_selected">
+        <item quantity="one">%1$d video selected</item>
+        <item quantity="other">%1$d videos selected</item>
+    </plurals>
+
+    <!-- Units -->
+    <string name="unit_kb">KB</string>
+    <string name="unit_mb">MB</string>
+
+    <!-- EXIF Badges -->
+    <string name="exif_keep">EXIF: Keep</string>
+    <string name="exif_strip">EXIF: Strip</string>
+    <string name="exif_stripped_png">EXIF: Stripped (PNG)</string>
+
+    <!-- Photo Compressor -->
+    <string name="photo_title">Photo Compressor</string>
+    <string name="photo_subtitle">Pick photos or an entire album folder. Originals stay untouched.</string>
+    <string name="photo_pick_media">Select Photos</string>
+    <string name="photo_mode_title">Compression Mode</string>
+    <string name="mode_quality">Quality</string>
+    <string name="mode_target_size">Target Size</string>
+    <string name="photo_quality_label">Quality</string>
+    <string name="photo_quality_min">10% (Smallest)</string>
+    <string name="photo_quality_max">95% (Sharpest)</string>
+    <string name="photo_target_hint">Max output file size per photo</string>
+    <string name="preset_200kb">200 KB</string>
+    <string name="preset_500kb">500 KB</string>
+    <string name="preset_1mb">1 MB</string>
+    <string name="preset_2mb">2 MB</string>
+    <string name="action_compress_photos">Compress Photos</string>
+    <plurals name="action_compress_photos_count">
+        <item quantity="one">Compress %1$d Photo</item>
+        <item quantity="other">Compress %1$d Photos</item>
+    </plurals>
+
+    <!-- Video Compressor -->
+    <string name="video_title">Video Compressor</string>
+    <string name="video_subtitle">Hardware-accelerated Media3 Transformer. No bulky FFmpeg.</string>
+    <string name="video_pick_media">Select Videos</string>
+    <string name="video_preset_title">Quality Preset</string>
+    <string name="video_preset_light">Light</string>
+    <string name="video_preset_balanced">Balanced</string>
+    <string name="video_preset_messenger">Messenger</string>
+    <string name="video_codec_title">Hardware Codec</string>
+    <string name="video_target_summary">Target: %1$s • ~%2$s Mbps • AAC audio</string>
+    <string name="action_compress_video">Compress Video</string>
+    <plurals name="action_compress_videos_count">
+        <item quantity="one">Compress %1$d Video</item>
+        <item quantity="other">Compress %1$d Videos</item>
+    </plurals>
+
+    <!-- Format Converter -->
+    <string name="convert_title">Format Converter</string>
+    <string name="convert_subtitle">Batch convert photos or an entire folder to JPG, PNG, or WebP.</string>
+    <string name="convert_pick_media">Select Photos</string>
+    <string name="convert_output_format">Output Format</string>
+    <string name="format_lossy">Lossy</string>
+    <string name="format_lossless">Lossless</string>
+    <string name="convert_quality_label">%1$s Quality</string>
+    <string name="convert_png_hint">PNG uses lossless encoding; quality slider is not needed.</string>
+    <string name="action_convert_to">Convert to %1$s</string>
+    <string name="action_convert_count_to">Convert %1$d to %2$s</string>
+
+    <!-- Progress Card -->
+    <string name="progress_item_percent">%1$d / %2$d  •  %3$d%%</string>
+    <string name="progress_processing">Processing %1$d / %2$d</string>
+    <string name="progress_cancelled">Cancelled (%1$d saved)</string>
+    <string name="progress_done">Done: %1$d / %2$d saved</string>
+    <string name="progress_saved">Saved %1$s (%2$d%%)</string>
+    <string name="progress_saved_zero">Saved 0 B</string>
+    <plurals name="progress_skipped_errors">
+        <item quantity="one">%1$d file skipped due to error</item>
+        <item quantity="other">%1$d files skipped due to error</item>
+    </plurals>
+    <string name="progress_skipped_with_reason">%1$s: %2$s</string>
+
+    <!-- Settings Sheet -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="theme_system">System</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+    <string name="settings_preserve_exif_title">Preserve EXIF metadata</string>
+    <string name="settings_preserve_exif_desc">Keep camera, date, and GPS tags. Turn off for maximum privacy.</string>
+    <string name="settings_output_folders">Output Folders</string>
+    <string name="settings_folder_photos">Photos: %1$s</string>
+    <string name="settings_folder_videos">Videos: %1$s</string>
+    <string name="settings_no_permissions">No storage or internet permissions required.</string>
+    <string name="about_version">%1$s v%2$s (build %3$d)</string>
 </resources>

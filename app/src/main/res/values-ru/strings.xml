@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Header & Navigation -->
+    <string name="header_subtitle">100% офлайн • Без рекламы</string>
+    <string name="cd_settings">Настройки</string>
+    <string name="cd_cancel">Отмена</string>
+    <string name="tab_photos">Фото</string>
+    <string name="tab_video">Видео</string>
+    <string name="tab_convert">Конвертер</string>
+
+    <!-- Common Selection & Actions -->
+    <string name="action_pick_folder">Выбрать папку</string>
+    <string name="action_clear">Очистить</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_dismiss">Скрыть</string>
+    <string name="scanning_folder">Сканируем папку…</string>
+    <string name="empty_folder_photos">В выбранной папке нет фото.</string>
+    <string name="empty_folder_videos">В выбранной папке нет видео.</string>
+    <string name="selection_with_size">%1$s • %2$s</string>
+
+    <plurals name="photos_selected">
+        <item quantity="one">Выбрано %1$d фото</item>
+        <item quantity="few">Выбрано %1$d фото</item>
+        <item quantity="many">Выбрано %1$d фото</item>
+        <item quantity="other">Выбрано %1$d фото</item>
+    </plurals>
+    <plurals name="videos_selected">
+        <item quantity="one">Выбрано %1$d видео</item>
+        <item quantity="few">Выбрано %1$d видео</item>
+        <item quantity="many">Выбрано %1$d видео</item>
+        <item quantity="other">Выбрано %1$d видео</item>
+    </plurals>
+
+    <!-- Units -->
+    <string name="unit_kb">КБ</string>
+    <string name="unit_mb">МБ</string>
+
+    <!-- EXIF Badges -->
+    <string name="exif_keep">EXIF: сохранить</string>
+    <string name="exif_strip">EXIF: очистить</string>
+    <string name="exif_stripped_png">EXIF: очищен (PNG)</string>
+
+    <!-- Photo Compressor -->
+    <string name="photo_title">Сжатие фото</string>
+    <string name="photo_subtitle">Выберите фото или целый альбом. Оригиналы останутся нетронутыми.</string>
+    <string name="photo_pick_media">Выбрать фото</string>
+    <string name="photo_mode_title">Режим сжатия</string>
+    <string name="mode_quality">Качество</string>
+    <string name="mode_target_size">Точный размер</string>
+    <string name="photo_quality_label">Качество</string>
+    <string name="photo_quality_min">10% (Минимум)</string>
+    <string name="photo_quality_max">95% (Чётче)</string>
+    <string name="photo_target_hint">Максимальный размер одного файла</string>
+    <string name="preset_200kb">200 КБ</string>
+    <string name="preset_500kb">500 КБ</string>
+    <string name="preset_1mb">1 МБ</string>
+    <string name="preset_2mb">2 МБ</string>
+    <string name="action_compress_photos">Сжать фото</string>
+    <plurals name="action_compress_photos_count">
+        <item quantity="one">Сжать %1$d фото</item>
+        <item quantity="few">Сжать %1$d фото</item>
+        <item quantity="many">Сжать %1$d фото</item>
+        <item quantity="other">Сжать %1$d фото</item>
+    </plurals>
+
+    <!-- Video Compressor -->
+    <string name="video_title">Сжатие видео</string>
+    <string name="video_subtitle">Аппаратный Media3 Transformer — без тяжёлого FFmpeg.</string>
+    <string name="video_pick_media">Выбрать видео</string>
+    <string name="video_preset_title">Пресет качества</string>
+    <string name="video_preset_light">Лёгкий</string>
+    <string name="video_preset_balanced">Баланс</string>
+    <string name="video_preset_messenger">Мессенджер</string>
+    <string name="video_codec_title">Аппаратный кодек</string>
+    <string name="video_target_summary">Цель: %1$s • ~%2$s Мбит/с • звук AAC</string>
+    <string name="action_compress_video">Сжать видео</string>
+    <plurals name="action_compress_videos_count">
+        <item quantity="one">Сжать %1$d видео</item>
+        <item quantity="few">Сжать %1$d видео</item>
+        <item quantity="many">Сжать %1$d видео</item>
+        <item quantity="other">Сжать %1$d видео</item>
+    </plurals>
+
+    <!-- Format Converter -->
+    <string name="convert_title">Конвертер форматов</string>
+    <string name="convert_subtitle">Пакетная конвертация фото или папки в JPG, PNG и WebP.</string>
+    <string name="convert_pick_media">Выбрать фото</string>
+    <string name="convert_output_format">Формат вывода</string>
+    <string name="format_lossy">С потерями</string>
+    <string name="format_lossless">Без потерь</string>
+    <string name="convert_quality_label">Качество %1$s</string>
+    <string name="convert_png_hint">PNG сжимает без потерь — ползунок качества не нужен.</string>
+    <string name="action_convert_to">Конвертировать в %1$s</string>
+    <string name="action_convert_count_to">Конвертировать %1$d в %2$s</string>
+
+    <!-- Progress Card -->
+    <string name="progress_item_percent">%1$d / %2$d  •  %3$d%%</string>
+    <string name="progress_processing">Обработка %1$d / %2$d</string>
+    <string name="progress_cancelled">Отменено (сохранено: %1$d)</string>
+    <string name="progress_done">Готово: %1$d / %2$d сохранено</string>
+    <string name="progress_saved">Сэкономлено %1$s (%2$d%%)</string>
+    <string name="progress_saved_zero">Сэкономлено 0 Б</string>
+    <plurals name="progress_skipped_errors">
+        <item quantity="one">Пропущен %1$d файл из-за ошибки</item>
+        <item quantity="few">Пропущено %1$d файла из-за ошибки</item>
+        <item quantity="many">Пропущено %1$d файлов из-за ошибки</item>
+        <item quantity="other">Пропущено %1$d файлов из-за ошибки</item>
+    </plurals>
+    <string name="progress_skipped_with_reason">%1$s: %2$s</string>
+
+    <!-- Settings Sheet -->
+    <string name="settings_title">Настройки</string>
+    <string name="settings_appearance">Оформление</string>
+    <string name="theme_system">Системная</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="theme_light">Светлая</string>
+    <string name="settings_preserve_exif_title">Сохранять метаданные EXIF</string>
+    <string name="settings_preserve_exif_desc">Оставлять камеру, дату и GPS. Выключите для максимальной приватности.</string>
+    <string name="settings_output_folders">Папки сохранения</string>
+    <string name="settings_folder_photos">Фото: %1$s</string>
+    <string name="settings_folder_videos">Видео: %1$s</string>
+    <string name="settings_no_permissions">Не требуются разрешения на память и интернет.</string>
+    <string name="about_version">%1$s v%2$s (сборка %3$d)</string>
+</resources>

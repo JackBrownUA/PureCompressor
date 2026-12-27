@@ -22,13 +22,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.purecompressor.app.R
 import com.purecompressor.app.SettingsStore
 import com.purecompressor.app.VideoUiState
 import com.purecompressor.app.data.VideoCodecOption
 import com.purecompressor.app.data.VideoPreset
+import java.util.Locale
 
 @Composable
 fun VideoCompressScreen(
@@ -64,16 +68,16 @@ fun VideoCompressScreen(
     ) {
         MediaSelectionCard(
             palette = palette,
-            title = "Video Compressor",
-            subtitle = "Hardware-accelerated Media3 Transformer. No bulky FFmpeg.",
+            title = stringResource(R.string.video_title),
+            subtitle = stringResource(R.string.video_subtitle),
             selectedCount = state.selectedItems.size,
             selectedTotalBytes = totalBytes,
-            itemNoun = "video",
+            selectedCountPluralsRes = R.plurals.videos_selected,
             isScanning = state.isScanningFolder,
-            emptyFolderMessage = state.emptyFolderMessage,
+            emptyFolderMessageRes = state.emptyFolderMessageRes,
             enabled = !state.progress.isRunning,
             pickMediaIcon = Icons.Rounded.VideoLibrary,
-            pickMediaLabel = "Select Videos",
+            pickMediaLabel = stringResource(R.string.video_pick_media),
             onPickMedia = {
                 videoPicker.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
@@ -85,7 +89,7 @@ fun VideoCompressScreen(
 
         LiquidGlassCard(palette = palette) {
             Text(
-                text = "Quality Preset",
+                text = stringResource(R.string.video_preset_title),
                 color = palette.text,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold,
@@ -111,7 +115,7 @@ fun VideoCompressScreen(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = option.label,
+                                text = stringResource(option.labelRes),
                                 color = if (isSelected) palette.text else palette.subtext,
                                 fontSize = 12.5.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
@@ -135,7 +139,7 @@ fun VideoCompressScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Hardware Codec",
+                    text = stringResource(R.string.video_codec_title),
                     color = palette.subtext,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
@@ -165,8 +169,9 @@ fun VideoCompressScreen(
             }
 
             Spacer(Modifier.height(8.dp))
+            val mbpsFormatted = String.format(Locale.US, "%.1f", state.preset.targetBitrateBps / 1_000_000f)
             Text(
-                text = "Target: ${state.preset.shortSpec} • ~${state.preset.targetBitrateBps / 1_000_000f} Mbps • AAC audio",
+                text = stringResource(R.string.video_target_summary, state.preset.shortSpec, mbpsFormatted),
                 color = palette.subtext,
                 fontSize = 11.5.sp,
             )
@@ -189,9 +194,13 @@ fun VideoCompressScreen(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = if (state.selectedItems.isEmpty()) {
-                        "Compress Video"
+                        stringResource(R.string.action_compress_video)
                     } else {
-                        "Compress ${state.selectedItems.size} Video${if (state.selectedItems.size == 1) "" else "s"}"
+                        pluralStringResource(
+                            R.plurals.action_compress_videos_count,
+                            state.selectedItems.size,
+                            state.selectedItems.size,
+                        )
                     },
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.Bold,

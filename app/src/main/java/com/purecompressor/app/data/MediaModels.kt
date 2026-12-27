@@ -1,6 +1,8 @@
 package com.purecompressor.app.data
 
 import android.net.Uri
+import androidx.annotation.StringRes
+import com.purecompressor.app.R
 
 enum class MediaKind { IMAGE, VIDEO }
 
@@ -23,14 +25,14 @@ enum class OutputImageFormat(
     WEBP(label = "WebP", extension = "webp", mimeType = "image/webp", isLossy = true),
 }
 
-enum class PhotoCompressMode(val label: String) {
-    QUALITY("Quality"),
-    TARGET_SIZE("Target Size"),
+enum class PhotoCompressMode(@StringRes val labelRes: Int) {
+    QUALITY(R.string.mode_quality),
+    TARGET_SIZE(R.string.mode_target_size),
 }
 
-enum class SizeUnit(val label: String, val multiplierBytes: Long) {
-    KB("KB", 1024L),
-    MB("MB", 1024L * 1024L),
+enum class SizeUnit(@StringRes val labelRes: Int, val multiplierBytes: Long) {
+    KB(R.string.unit_kb, 1024L),
+    MB(R.string.unit_mb, 1024L * 1024L),
 }
 
 enum class VideoCodecOption(val label: String, val mimeType: String) {
@@ -40,28 +42,28 @@ enum class VideoCodecOption(val label: String, val mimeType: String) {
 
 enum class VideoPreset(
     val key: String,
-    val label: String,
+    @StringRes val labelRes: Int,
     val shortSpec: String,
     val targetShortEdge: Int,
     val targetBitrateBps: Int,
 ) {
     LIGHT(
         key = "light",
-        label = "Light",
+        labelRes = R.string.video_preset_light,
         shortSpec = "1080p",
         targetShortEdge = 1080,
         targetBitrateBps = 6_000_000,
     ),
     BALANCED(
         key = "balanced",
-        label = "Balanced",
+        labelRes = R.string.video_preset_balanced,
         shortSpec = "720p",
         targetShortEdge = 720,
         targetBitrateBps = 2_800_000,
     ),
     MESSENGER(
         key = "messenger",
-        label = "Messenger",
+        labelRes = R.string.video_preset_messenger,
         shortSpec = "480p",
         targetShortEdge = 480,
         targetBitrateBps = 1_100_000,

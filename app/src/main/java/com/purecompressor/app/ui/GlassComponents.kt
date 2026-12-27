@@ -66,10 +66,14 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.purecompressor.app.R
 import com.purecompressor.app.data.BatchProgress
 import com.purecompressor.app.engine.PhotoCompressionMath
 import kotlin.math.abs
@@ -108,7 +112,7 @@ fun GlassHeader(
             Spacer(Modifier.width(11.dp))
             Column {
                 Text(
-                    text = "PureCompressor",
+                    text = stringResource(R.string.app_name),
                     color = palette.text,
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
@@ -123,7 +127,7 @@ fun GlassHeader(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "100% Offline • Zero Ads",
+                        text = stringResource(R.string.header_subtitle),
                         color = palette.subtext,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
@@ -140,7 +144,7 @@ fun GlassHeader(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Settings,
-                contentDescription = "Settings",
+                contentDescription = stringResource(R.string.cd_settings),
                 tint = palette.text,
                 modifier = Modifier.size(20.dp),
             )
@@ -468,10 +472,10 @@ fun AppleTactileButton(
     }
 }
 
-enum class MainTab(val label: String, val icon: ImageVector) {
-    PHOTO("Photos", Icons.Rounded.PhotoSizeSelectLarge),
-    VIDEO("Video", Icons.Rounded.VideoSettings),
-    CONVERT("Convert", Icons.Rounded.Transform),
+enum class MainTab(@StringRes val labelRes: Int, val icon: ImageVector) {
+    PHOTO(R.string.tab_photos, Icons.Rounded.PhotoSizeSelectLarge),
+    VIDEO(R.string.tab_video, Icons.Rounded.VideoSettings),
+    CONVERT(R.string.tab_convert, Icons.Rounded.Transform),
 }
 
 @Composable
@@ -538,6 +542,7 @@ fun LiquidFloatingBottomNav(
                 tabs.forEach { tab ->
                     val isSelected = tab == selectedTab
                     val tint = if (isSelected) palette.green else palette.subtext
+                    val tabLabel = stringResource(tab.labelRes)
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -554,13 +559,13 @@ fun LiquidFloatingBottomNav(
                     ) {
                         Icon(
                             imageVector = tab.icon,
-                            contentDescription = tab.label,
+                            contentDescription = tabLabel,
                             tint = tint,
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = tab.label,
+                            text = tabLabel,
                             color = if (isSelected) palette.text else palette.subtext,
                             fontSize = 11.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
@@ -616,13 +621,26 @@ fun BatchProgressCard(
                 Text(
                     text = when {
                         progress.isRunning && showItemPercent ->
-                            "${progress.current + 1} / ${progress.total}  •  ${progress.currentItemPercent}%"
+                            stringResource(
+                                R.string.progress_item_percent,
+                                progress.current + 1,
+                                progress.total,
+                                progress.currentItemPercent,
+                            )
                         progress.isRunning ->
-                            "Processing ${progress.current} / ${progress.total}"
+                            stringResource(
+                                R.string.progress_processing,
+                                progress.current,
+                                progress.total,
+                            )
                         progress.cancelled ->
-                            "Cancelled (${progress.succeeded} saved)"
+                            stringResource(R.string.progress_cancelled, progress.succeeded)
                         else ->
-                            "Done: ${progress.succeeded} / ${progress.total} saved"
+                            stringResource(
+                                R.string.progress_done,
+                                progress.succeeded,
+                                progress.total,
+                            )
                     },
                     color = palette.text,
                     fontSize = 14.5.sp,
@@ -644,13 +662,13 @@ fun BatchProgressCard(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Cancel",
+                            contentDescription = stringResource(R.string.cd_cancel),
                             tint = palette.red,
                             modifier = Modifier.size(14.dp),
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "Cancel",
+                            text = stringResource(R.string.action_cancel),
                             color = palette.red,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -659,7 +677,7 @@ fun BatchProgressCard(
                 }
             } else {
                 Text(
-                    text = "Dismiss",
+                    text = stringResource(R.string.action_dismiss),
                     color = palette.blue,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -703,9 +721,13 @@ fun BatchProgressCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val savedLabel = if (progress.savedBytes > 0L) {
-                "Saved ${PhotoCompressionMath.formatBytes(progress.savedBytes)} ($savedPct%)"
+                stringResource(
+                    R.string.progress_saved,
+                    PhotoCompressionMath.formatBytes(progress.savedBytes),
+                    savedPct,
+                )
             } else {
-                "Saved 0 B"
+                stringResource(R.string.progress_saved_zero)
             }
             Text(
                 text = savedLabel,
@@ -724,8 +746,16 @@ fun BatchProgressCard(
 
         if (progress.failed > 0) {
             Spacer(Modifier.height(6.dp))
+            val baseError = pluralStringResource(
+                R.plurals.progress_skipped_errors,
+                progress.failed,
+                progress.failed,
+            )
+            val fullError = progress.errorMessage?.let {
+                stringResource(R.string.progress_skipped_with_reason, baseError, it)
+            } ?: baseError
             Text(
-                text = "${progress.failed} file(s) skipped due to error${progress.errorMessage?.let { ": $it" } ?: ""}",
+                text = fullError,
                 color = palette.amber,
                 fontSize = 11.5.sp,
                 maxLines = 2,

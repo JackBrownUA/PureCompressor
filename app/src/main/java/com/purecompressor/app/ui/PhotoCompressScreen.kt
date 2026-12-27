@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,11 +31,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.purecompressor.app.PhotoUiState
+import com.purecompressor.app.R
 import com.purecompressor.app.SettingsStore
 import com.purecompressor.app.data.PhotoCompressMode
 import com.purecompressor.app.data.SizeUnit
@@ -81,13 +86,13 @@ fun PhotoCompressScreen(
     ) {
         MediaSelectionCard(
             palette = palette,
-            title = "Photo Compressor",
-            subtitle = "Pick photos or an entire album folder. Originals stay untouched.",
+            title = stringResource(R.string.photo_title),
+            subtitle = stringResource(R.string.photo_subtitle),
             selectedCount = state.selectedItems.size,
             selectedTotalBytes = totalSelectedBytes,
-            itemNoun = "photo",
+            selectedCountPluralsRes = R.plurals.photos_selected,
             isScanning = state.isScanningFolder,
-            emptyFolderMessage = state.emptyFolderMessage,
+            emptyFolderMessageRes = state.emptyFolderMessageRes,
             enabled = !state.progress.isRunning,
             onPickMedia = {
                 photoPicker.launch(
@@ -97,7 +102,7 @@ fun PhotoCompressScreen(
             onPickFolder = { folderPicker.launch(null) },
             onClear = onClear,
             pickMediaIcon = Icons.Rounded.Collections,
-            pickMediaLabel = "Select Photos",
+            pickMediaLabel = stringResource(R.string.photo_pick_media),
         )
 
         LiquidGlassCard(palette = palette) {
@@ -107,13 +112,13 @@ fun PhotoCompressScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Compression Mode",
+                    text = stringResource(R.string.photo_mode_title),
                     color = palette.text,
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = if (preserveExif) "EXIF: Keep" else "EXIF: Strip",
+                    text = stringResource(if (preserveExif) R.string.exif_keep else R.string.exif_strip),
                     color = if (preserveExif) palette.green else palette.amber,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -140,7 +145,7 @@ fun PhotoCompressScreen(
                             .height(42.dp),
                     ) {
                         Text(
-                            text = option.label,
+                            text = stringResource(option.labelRes),
                             color = if (isSelected) palette.text else palette.subtext,
                             fontSize = 13.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
@@ -158,7 +163,7 @@ fun PhotoCompressScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Quality",
+                        text = stringResource(R.string.photo_quality_label),
                         color = palette.subtext,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
@@ -185,12 +190,12 @@ fun PhotoCompressScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("10% (Smallest)", color = palette.subtext, fontSize = 11.sp)
-                    Text("95% (Sharpest)", color = palette.subtext, fontSize = 11.sp)
+                    Text(stringResource(R.string.photo_quality_min), color = palette.subtext, fontSize = 11.sp)
+                    Text(stringResource(R.string.photo_quality_max), color = palette.subtext, fontSize = 11.sp)
                 }
             } else {
                 Text(
-                    text = "Max output file size per photo",
+                    text = stringResource(R.string.photo_target_hint),
                     color = palette.subtext,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium,
@@ -236,7 +241,7 @@ fun PhotoCompressScreen(
                                 .height(50.dp),
                         ) {
                             Text(
-                                text = unit.label,
+                                text = stringResource(unit.labelRes),
                                 color = if (selected) palette.text else palette.subtext,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
@@ -250,12 +255,12 @@ fun PhotoCompressScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val quickPresets = listOf(
-                        Triple("200 KB", "200", SizeUnit.KB),
-                        Triple("500 KB", "500", SizeUnit.KB),
-                        Triple("1 MB", "1", SizeUnit.MB),
-                        Triple("2 MB", "2", SizeUnit.MB),
+                        Triple(R.string.preset_200kb, "200", SizeUnit.KB),
+                        Triple(R.string.preset_500kb, "500", SizeUnit.KB),
+                        Triple(R.string.preset_1mb, "1", SizeUnit.MB),
+                        Triple(R.string.preset_2mb, "2", SizeUnit.MB),
                     )
-                    quickPresets.forEach { (label, value, unit) ->
+                    quickPresets.forEach { (labelRes, value, unit) ->
                         val isMatch = state.targetInput == value && state.targetUnit == unit
                         TactileGlassPill(
                             onClick = {
@@ -272,7 +277,7 @@ fun PhotoCompressScreen(
                                 .height(34.dp),
                         ) {
                             Text(
-                                text = label,
+                                text = stringResource(labelRes),
                                 color = if (isMatch) palette.text else palette.subtext,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -300,9 +305,13 @@ fun PhotoCompressScreen(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = if (state.selectedItems.isEmpty()) {
-                        "Compress Photos"
+                        stringResource(R.string.action_compress_photos)
                     } else {
-                        "Compress ${state.selectedItems.size} Photo${if (state.selectedItems.size == 1) "" else "s"}"
+                        pluralStringResource(
+                            R.plurals.action_compress_photos_count,
+                            state.selectedItems.size,
+                            state.selectedItems.size,
+                        )
                     },
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.Bold,
@@ -327,9 +336,9 @@ internal fun MediaSelectionCard(
     subtitle: String,
     selectedCount: Int,
     selectedTotalBytes: Long,
-    itemNoun: String,
+    @PluralsRes selectedCountPluralsRes: Int,
     isScanning: Boolean,
-    emptyFolderMessage: String?,
+    @StringRes emptyFolderMessageRes: Int?,
     enabled: Boolean,
     pickMediaIcon: androidx.compose.ui.graphics.vector.ImageVector,
     pickMediaLabel: String,
@@ -408,7 +417,7 @@ internal fun MediaSelectionCard(
                     )
                     Spacer(Modifier.width(7.dp))
                     Text(
-                        text = "Pick Folder",
+                        text = stringResource(R.string.action_pick_folder),
                         color = palette.text,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -425,13 +434,22 @@ internal fun MediaSelectionCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val summary = if (isScanning) {
-                    "Scanning folder..."
+                    stringResource(R.string.scanning_folder)
                 } else {
-                    val plural = if (selectedCount == 1) itemNoun else "${itemNoun}s"
-                    val sizePart = if (selectedTotalBytes > 0L) {
-                        " • ${PhotoCompressionMath.formatBytes(selectedTotalBytes)}"
-                    } else ""
-                    "$selectedCount $plural selected$sizePart"
+                    val countText = pluralStringResource(
+                        selectedCountPluralsRes,
+                        selectedCount,
+                        selectedCount,
+                    )
+                    if (selectedTotalBytes > 0L) {
+                        stringResource(
+                            R.string.selection_with_size,
+                            countText,
+                            PhotoCompressionMath.formatBytes(selectedTotalBytes),
+                        )
+                    } else {
+                        countText
+                    }
                 }
                 Text(
                     text = summary,
@@ -447,7 +465,7 @@ internal fun MediaSelectionCard(
                         modifier = Modifier.height(26.dp),
                     ) {
                         Text(
-                            text = "Clear",
+                            text = stringResource(R.string.action_clear),
                             color = palette.subtext,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
@@ -456,10 +474,10 @@ internal fun MediaSelectionCard(
                     }
                 }
             }
-        } else if (!emptyFolderMessage.isNullOrBlank()) {
+        } else if (emptyFolderMessageRes != null) {
             Spacer(Modifier.height(12.dp))
             Text(
-                text = emptyFolderMessage,
+                text = stringResource(emptyFolderMessageRes),
                 color = palette.amber,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,

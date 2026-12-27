@@ -2,6 +2,7 @@ package com.purecompressor.app
 
 import android.app.Application
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.purecompressor.app.data.BatchProgress
@@ -29,7 +30,7 @@ import kotlinx.coroutines.launch
 data class PhotoUiState(
     val selectedItems: List<SelectedMediaItem> = emptyList(),
     val isScanningFolder: Boolean = false,
-    val emptyFolderMessage: String? = null,
+    @StringRes val emptyFolderMessageRes: Int? = null,
     val mode: PhotoCompressMode = PhotoCompressMode.QUALITY,
     val quality: Float = 80f,
     val targetInput: String = "500",
@@ -40,7 +41,7 @@ data class PhotoUiState(
 data class VideoUiState(
     val selectedItems: List<SelectedMediaItem> = emptyList(),
     val isScanningFolder: Boolean = false,
-    val emptyFolderMessage: String? = null,
+    @StringRes val emptyFolderMessageRes: Int? = null,
     val preset: VideoPreset = VideoPreset.BALANCED,
     val codec: VideoCodecOption = VideoCodecOption.H264,
     val progress: BatchProgress = BatchProgress(),
@@ -49,7 +50,7 @@ data class VideoUiState(
 data class ConvertUiState(
     val selectedItems: List<SelectedMediaItem> = emptyList(),
     val isScanningFolder: Boolean = false,
-    val emptyFolderMessage: String? = null,
+    @StringRes val emptyFolderMessageRes: Int? = null,
     val targetFormat: OutputImageFormat = OutputImageFormat.WEBP,
     val quality: Float = 85f,
     val progress: BatchProgress = BatchProgress(),
@@ -112,7 +113,7 @@ class PureCompressorViewModel(application: Application) : AndroidViewModel(appli
             _photoState.update {
                 it.copy(
                     selectedItems = items,
-                    emptyFolderMessage = null,
+                    emptyFolderMessageRes = null,
                     progress = BatchProgress(),
                 )
             }
@@ -121,14 +122,14 @@ class PureCompressorViewModel(application: Application) : AndroidViewModel(appli
 
     fun onPhotoFolderPicked(treeUri: Uri?) {
         if (treeUri == null) return
-        _photoState.update { it.copy(isScanningFolder = true, emptyFolderMessage = null) }
+        _photoState.update { it.copy(isScanningFolder = true, emptyFolderMessageRes = null) }
         viewModelScope.launch {
             val items = SafFolderScanner.scanFolder(appContext, treeUri, MediaKind.IMAGE)
             _photoState.update {
                 it.copy(
                     selectedItems = items,
                     isScanningFolder = false,
-                    emptyFolderMessage = if (items.isEmpty()) "No photos found in the selected folder." else null,
+                    emptyFolderMessageRes = if (items.isEmpty()) R.string.empty_folder_photos else null,
                     progress = BatchProgress(),
                 )
             }
@@ -139,7 +140,7 @@ class PureCompressorViewModel(application: Application) : AndroidViewModel(appli
         _photoState.update {
             it.copy(
                 selectedItems = emptyList(),
-                emptyFolderMessage = null,
+                emptyFolderMessageRes = null,
                 progress = BatchProgress(),
             )
         }
@@ -217,7 +218,7 @@ class PureCompressorViewModel(application: Application) : AndroidViewModel(appli
             _videoState.update {
                 it.copy(
                     selectedItems = items,
-                    emptyFolderMessage = null,
+                    emptyFolderMessageRes = null,
                     progress = BatchProgress(),
                 )
             }
@@ -226,14 +227,14 @@ class PureCompressorViewModel(application: Application) : AndroidViewModel(appli
 
     fun onVideoFolderPicked(treeUri: Uri?) {
         if (treeUri == null) return
-        _videoState.update { it.copy(isScanningFolder = true, emptyFolderMessage = null) }
+        _videoState.update { it.copy(isScanningFolder = true, emptyFolderMessageRes = null) }
         viewModelScope.launch {
             val items = SafFolderScanner.scanFolder(appContext, treeUri, MediaKind.VIDEO)
             _videoState.update {
                 it.copy(
                     selectedItems = items,
                     isScanningFolder = false,
-                    emptyFolderMessage = if (items.isEmpty()) "No videos found in the selected folder." else null,
+                    emptyFolderMessageRes = if (items.isEmpty()) R.string.empty_folder_videos else null,
                     progress = BatchProgress(),
                 )
             }
@@ -244,7 +245,7 @@ class PureCompressorViewModel(application: Application) : AndroidViewModel(appli
         _videoState.update {
             it.copy(
                 selectedItems = emptyList(),
-                emptyFolderMessage = null,
+                emptyFolderMessageRes = null,
                 progress = BatchProgress(),
             )
         }
@@ -318,7 +319,7 @@ class PureCompressorViewModel(application: Application) : AndroidViewModel(appli
             _convertState.update {
                 it.copy(
                     selectedItems = items,
-                    emptyFolderMessage = null,
+                    emptyFolderMessageRes = null,
                     progress = BatchProgress(),
                 )
             }
@@ -327,14 +328,14 @@ class PureCompressorViewModel(application: Application) : AndroidViewModel(appli
 
     fun onConvertFolderPicked(treeUri: Uri?) {
         if (treeUri == null) return
-        _convertState.update { it.copy(isScanningFolder = true, emptyFolderMessage = null) }
+        _convertState.update { it.copy(isScanningFolder = true, emptyFolderMessageRes = null) }
         viewModelScope.launch {
             val items = SafFolderScanner.scanFolder(appContext, treeUri, MediaKind.IMAGE)
             _convertState.update {
                 it.copy(
                     selectedItems = items,
                     isScanningFolder = false,
-                    emptyFolderMessage = if (items.isEmpty()) "No photos found in the selected folder." else null,
+                    emptyFolderMessageRes = if (items.isEmpty()) R.string.empty_folder_photos else null,
                     progress = BatchProgress(),
                 )
             }
@@ -345,7 +346,7 @@ class PureCompressorViewModel(application: Application) : AndroidViewModel(appli
         _convertState.update {
             it.copy(
                 selectedItems = emptyList(),
-                emptyFolderMessage = null,
+                emptyFolderMessageRes = null,
                 progress = BatchProgress(),
             )
         }

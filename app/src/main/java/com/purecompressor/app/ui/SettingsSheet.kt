@@ -26,11 +26,13 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.purecompressor.app.BuildConfig
+import com.purecompressor.app.R
 import com.purecompressor.app.SettingsStore
 import com.purecompressor.app.ThemeMode
 
@@ -62,7 +64,7 @@ fun SettingsSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                text = "Settings",
+                text = stringResource(R.string.settings_title),
                 color = palette.text,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
@@ -77,7 +79,7 @@ fun SettingsSheet(
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
-                        text = "Appearance",
+                        text = stringResource(R.string.settings_appearance),
                         color = palette.text,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -100,7 +102,7 @@ fun SettingsSheet(
                                     .height(38.dp),
                             ) {
                                 Text(
-                                    text = mode.label,
+                                    text = stringResource(mode.labelRes),
                                     color = if (isSelected) palette.text else palette.subtext,
                                     fontSize = 12.5.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
@@ -125,16 +127,20 @@ fun SettingsSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp),
+                    ) {
                         Text(
-                            text = "Preserve EXIF metadata",
+                            text = stringResource(R.string.settings_preserve_exif_title),
                             color = palette.text,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "Keep camera, date, and GPS tags. Turn off for maximum privacy.",
+                            text = stringResource(R.string.settings_preserve_exif_desc),
                             color = palette.subtext,
                             fontSize = 11.5.sp,
                         )
@@ -171,19 +177,19 @@ fun SettingsSheet(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Output Folders",
+                            text = stringResource(R.string.settings_output_folders),
                             color = palette.text,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
                     Text(
-                        text = "Photos: ${SettingsStore.PHOTO_OUTPUT_FOLDER}",
+                        text = stringResource(R.string.settings_folder_photos, SettingsStore.PHOTO_OUTPUT_FOLDER),
                         color = palette.subtext,
                         fontSize = 12.5.sp,
                     )
                     Text(
-                        text = "Videos: ${SettingsStore.VIDEO_OUTPUT_FOLDER}",
+                        text = stringResource(R.string.settings_folder_videos, SettingsStore.VIDEO_OUTPUT_FOLDER),
                         color = palette.subtext,
                         fontSize = 12.5.sp,
                     )
@@ -196,7 +202,7 @@ fun SettingsSheet(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "No storage or internet permissions required.",
+                            text = stringResource(R.string.settings_no_permissions),
                             color = palette.green,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Medium,
@@ -213,14 +219,19 @@ fun SettingsSheet(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "PureCompressor v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
+                    text = stringResource(
+                        R.string.about_version,
+                        stringResource(R.string.app_name),
+                        BuildConfig.VERSION_NAME,
+                        BuildConfig.VERSION_CODE,
+                    ),
                     color = palette.subtext,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = "Crafted by JackBrownUA • Powered by Gemini",
+                    text = stringResource(R.string.about_footer),
                     color = palette.subtext.copy(alpha = 0.85f),
                     fontSize = 11.5.sp,
                     textAlign = TextAlign.Center,

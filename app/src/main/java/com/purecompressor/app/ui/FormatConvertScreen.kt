@@ -23,10 +23,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.purecompressor.app.ConvertUiState
+import com.purecompressor.app.R
 import com.purecompressor.app.SettingsStore
 import com.purecompressor.app.data.OutputImageFormat
 
@@ -65,16 +67,16 @@ fun FormatConvertScreen(
     ) {
         MediaSelectionCard(
             palette = palette,
-            title = "Format Converter",
-            subtitle = "Batch convert photos or an entire folder to JPG, PNG, or WebP.",
+            title = stringResource(R.string.convert_title),
+            subtitle = stringResource(R.string.convert_subtitle),
             selectedCount = state.selectedItems.size,
             selectedTotalBytes = totalBytes,
-            itemNoun = "photo",
+            selectedCountPluralsRes = R.plurals.photos_selected,
             isScanning = state.isScanningFolder,
-            emptyFolderMessage = state.emptyFolderMessage,
+            emptyFolderMessageRes = state.emptyFolderMessageRes,
             enabled = !state.progress.isRunning,
             pickMediaIcon = Icons.Rounded.Collections,
-            pickMediaLabel = "Select Photos",
+            pickMediaLabel = stringResource(R.string.convert_pick_media),
             onPickMedia = {
                 photoPicker.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -91,19 +93,19 @@ fun FormatConvertScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Output Format",
+                    text = stringResource(R.string.convert_output_format),
                     color = palette.text,
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = if (state.targetFormat == OutputImageFormat.PNG) {
-                        "EXIF: Stripped (PNG)"
-                    } else if (preserveExif) {
-                        "EXIF: Keep"
-                    } else {
-                        "EXIF: Strip"
-                    },
+                    text = stringResource(
+                        when {
+                            state.targetFormat == OutputImageFormat.PNG -> R.string.exif_stripped_png
+                            preserveExif -> R.string.exif_keep
+                            else -> R.string.exif_strip
+                        },
+                    ),
                     color = palette.subtext,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
@@ -137,7 +139,9 @@ fun FormatConvertScreen(
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             )
                             Text(
-                                text = if (format.isLossy) "Lossy" else "Lossless",
+                                text = stringResource(
+                                    if (format.isLossy) R.string.format_lossy else R.string.format_lossless
+                                ),
                                 color = palette.subtext.copy(alpha = 0.8f),
                                 fontSize = 10.sp,
                             )
@@ -154,7 +158,7 @@ fun FormatConvertScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "${state.targetFormat.label} Quality",
+                        text = stringResource(R.string.convert_quality_label, state.targetFormat.label),
                         color = palette.subtext,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
@@ -180,7 +184,7 @@ fun FormatConvertScreen(
             } else {
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = "PNG uses lossless encoding; quality slider is not needed.",
+                    text = stringResource(R.string.convert_png_hint),
                     color = palette.subtext,
                     fontSize = 12.sp,
                 )
@@ -204,9 +208,13 @@ fun FormatConvertScreen(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = if (state.selectedItems.isEmpty()) {
-                        "Convert to ${state.targetFormat.label}"
+                        stringResource(R.string.action_convert_to, state.targetFormat.label)
                     } else {
-                        "Convert ${state.selectedItems.size} to ${state.targetFormat.label}"
+                        stringResource(
+                            R.string.action_convert_count_to,
+                            state.selectedItems.size,
+                            state.targetFormat.label,
+                        )
                     },
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.Bold,
