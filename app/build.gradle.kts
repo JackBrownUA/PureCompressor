@@ -65,6 +65,9 @@ android {
     lint {
         abortOnError = true
         checkReleaseBuilds = false
+        // uk/de/es/lt are intentional empty stub files pending translation (fall back to English).
+        // Keep MissingTranslation as a warning so it stays visible without blocking CI.
+        warning += "MissingTranslation"
         textReport = true
         textOutput = file("stdout")
     }
