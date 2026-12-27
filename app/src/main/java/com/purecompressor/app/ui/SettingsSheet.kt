@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Lock
@@ -31,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.purecompressor.app.AppLanguage
 import com.purecompressor.app.BuildConfig
 import com.purecompressor.app.R
 import com.purecompressor.app.SettingsStore
@@ -41,8 +44,10 @@ import com.purecompressor.app.ThemeMode
 fun SettingsSheet(
     palette: GlassPalette,
     themeMode: ThemeMode,
+    appLanguage: AppLanguage,
     preserveExif: Boolean,
     onThemeModeChange: (ThemeMode) -> Unit,
+    onLanguageChange: (AppLanguage) -> Unit,
     onPreserveExifChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -58,6 +63,7 @@ fun SettingsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp)
                 .navigationBarsPadding(),
@@ -106,6 +112,50 @@ fun SettingsSheet(
                                     color = if (isSelected) palette.text else palette.subtext,
                                     fontSize = 12.5.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Language selector
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = palette.sheetCard,
+                border = BorderStroke(1.dp, palette.sheetBorder),
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = stringResource(R.string.settings_language),
+                        color = palette.text,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AppLanguage.entries.forEach { language ->
+                            val isSelected = appLanguage == language
+                            TactileGlassPill(
+                                onClick = { onLanguageChange(language) },
+                                palette = palette,
+                                accentColor = palette.blue,
+                                selected = isSelected,
+                                cornerRadiusDp = 14,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(38.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(language.labelRes),
+                                    color = if (isSelected) palette.text else palette.subtext,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
                                 )
                             }
                         }

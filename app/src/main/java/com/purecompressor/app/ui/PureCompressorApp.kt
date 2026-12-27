@@ -34,8 +34,10 @@ fun PureCompressorApp(
     settingsStore: SettingsStore,
     viewModel: PureCompressorViewModel,
     onDarkThemeChanged: (Boolean) -> Unit,
+    onLanguageChanged: () -> Unit,
 ) {
     val themeMode by settingsStore.themeMode.collectAsStateWithLifecycle()
+    val appLanguage by settingsStore.appLanguage.collectAsStateWithLifecycle()
     val preserveExif by settingsStore.preserveExif.collectAsStateWithLifecycle()
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
     val photoState by viewModel.photoState.collectAsStateWithLifecycle()
@@ -167,8 +169,15 @@ fun PureCompressorApp(
             SettingsSheet(
                 palette = palette,
                 themeMode = themeMode,
+                appLanguage = appLanguage,
                 preserveExif = preserveExif,
                 onThemeModeChange = { settingsStore.setThemeMode(it) },
+                onLanguageChange = { lang ->
+                    if (lang != appLanguage) {
+                        settingsStore.setAppLanguage(lang)
+                        onLanguageChanged()
+                    }
+                },
                 onPreserveExifChange = { settingsStore.setPreserveExif(it) },
                 onDismiss = { showSettings = false },
             )

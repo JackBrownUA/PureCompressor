@@ -114,6 +114,8 @@
     <string name="theme_system">Системная</string>
     <string name="theme_dark">Тёмная</string>
     <string name="theme_light">Светлая</string>
+    <string name="settings_language">Язык</string>
+    <string name="language_system">Системный</string>
     <string name="settings_preserve_exif_title">Сохранять метаданные EXIF</string>
     <string name="settings_preserve_exif_desc">Оставлять камеру, дату и GPS. Выключите для максимальной приватности.</string>
     <string name="settings_output_folders">Папки сохранения</string>

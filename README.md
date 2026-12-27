@@ -17,6 +17,11 @@ Ad-free, 100% offline Android photo/video compressor and format converter with L
 - `minSdk = 26`, `targetSdk = 36`
 - `applicationId = "com.purecompressor.app"`
 
+## Localization
+
+- **Complete:** English (default), Russian (`values-ru`). In-app switcher available under **Settings → Language** (`System / English / Русский`).
+- **Pending (TODO):** Ukrainian (`values-uk`), German (`values-de`), Spanish (`values-es`), and Lithuanian (`values-lt`) — empty stub files are in place and currently fall back to English.
+
 ## Debug Signing
 
 A persistent `app/debug.keystore` is committed (whitelisted via `!app/debug.keystore` in `.gitignore`) so Debug APKs update in-place cleanly without uninstalling.

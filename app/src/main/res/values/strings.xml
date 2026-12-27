@@ -108,6 +108,10 @@
     <string name="theme_system">System</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>
+    <string name="settings_language">Language</string>
+    <string name="language_system">System</string>
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_russian" translatable="false">Русский</string>
     <string name="settings_preserve_exif_title">Preserve EXIF metadata</string>
     <string name="settings_preserve_exif_desc">Keep camera, date, and GPS tags. Turn off for maximum privacy.</string>
     <string name="settings_output_folders">Output Folders</string>
