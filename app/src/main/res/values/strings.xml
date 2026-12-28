@@ -50,6 +50,8 @@
     <string name="photo_quality_min">10% (Smallest)</string>
     <string name="photo_quality_max">95% (Sharpest)</string>
     <string name="photo_target_hint">Max output file size per photo</string>
+    <string name="photo_target_min">50 KB</string>
+    <string name="photo_target_max">5 MB</string>
     <string name="preset_200kb">200 KB</string>
     <string name="preset_500kb">500 KB</string>
     <string name="preset_1mb">1 MB</string>
