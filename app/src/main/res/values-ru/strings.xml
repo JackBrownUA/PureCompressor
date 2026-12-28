@@ -31,8 +31,10 @@
     </plurals>
 
     <!-- Units -->
+    <string name="unit_b">Б</string>
     <string name="unit_kb">КБ</string>
     <string name="unit_mb">МБ</string>
+    <string name="unit_gb">ГБ</string>
 
     <!-- EXIF Badges -->
     <string name="exif_keep">EXIF: сохранить</string>
@@ -116,7 +118,6 @@
     <string name="theme_dark">Тёмная</string>
     <string name="theme_light">Светлая</string>
     <string name="settings_language">Язык</string>
-    <string name="language_system">Системный</string>
     <string name="language_picker_title">Выберите язык</string>
     <string name="language_pending_badge">Скоро</string>
     <string name="settings_preserve_exif_title">Сохранять метаданные EXIF</string>

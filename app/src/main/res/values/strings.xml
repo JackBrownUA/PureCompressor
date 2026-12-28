@@ -31,8 +31,10 @@
     </plurals>
 
     <!-- Units -->
+    <string name="unit_b">B</string>
     <string name="unit_kb">KB</string>
     <string name="unit_mb">MB</string>
+    <string name="unit_gb">GB</string>
 
     <!-- EXIF Badges -->
     <string name="exif_keep">EXIF: Keep</string>
@@ -110,7 +112,6 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>
     <string name="settings_language">Language</string>
-    <string name="language_system">System</string>
     <string name="language_english" translatable="false">English</string>
     <string name="language_russian" translatable="false">Русский</string>
     <string name="language_ukrainian" translatable="false">Українська</string>

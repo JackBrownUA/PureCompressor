@@ -29,7 +29,6 @@ enum class AppLanguage(
     @StringRes val labelRes: Int,
     val isPendingTranslation: Boolean = false,
 ) {
-    SYSTEM("", R.string.language_system, false),
     ENGLISH("en", R.string.language_english, false),
     RUSSIAN("ru", R.string.language_russian, false),
     UKRAINIAN("uk", R.string.language_ukrainian, true),
@@ -39,8 +38,27 @@ enum class AppLanguage(
     ;
 
     companion object {
-        fun fromTag(tag: String?): AppLanguage =
-            entries.firstOrNull { it.tag == tag } ?: SYSTEM
+        /**
+         * Resolves the automatic initial language from the device's system language code:
+         * - If the system language matches a currently translated language, selects it automatically.
+         * - Otherwise (e.g. Tagalog, French, or not-yet-translated stubs), falls back to English.
+         */
+        fun resolveDefault(systemLanguageCode: String?): AppLanguage {
+            val normalized = systemLanguageCode
+                ?.trim()
+                ?.substringBefore('-')
+                ?.substringBefore('_')
+                ?.lowercase(Locale.ROOT)
+                .orEmpty()
+            return entries.firstOrNull { !it.isPendingTranslation && it.tag == normalized } ?: ENGLISH
+        }
+
+        fun fromSavedTagOrDefault(savedTag: String?, systemLanguageCode: String?): AppLanguage {
+            if (!savedTag.isNullOrBlank()) {
+                entries.firstOrNull { it.tag.equals(savedTag, ignoreCase = true) }?.let { return it }
+            }
+            return resolveDefault(systemLanguageCode)
+        }
     }
 }
 
@@ -54,7 +72,10 @@ class SettingsStore(context: Context) {
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
     private val _appLanguage = MutableStateFlow(
-        AppLanguage.fromTag(prefs.getString(KEY_LANGUAGE, AppLanguage.SYSTEM.tag))
+        AppLanguage.fromSavedTagOrDefault(
+            savedTag = prefs.getString(KEY_LANGUAGE, null),
+            systemLanguageCode = systemLanguageCode(appContext),
+        )
     )
     val appLanguage: StateFlow<AppLanguage> = _appLanguage.asStateFlow()
 
@@ -125,11 +146,18 @@ class SettingsStore(context: Context) {
         const val PHOTO_OUTPUT_FOLDER = "Pictures/PureCompressor"
         const val VIDEO_OUTPUT_FOLDER = "Movies/PureCompressor"
 
+        private fun systemLanguageCode(context: Context): String {
+            val locales = context.resources.configuration.locales
+            return if (!locales.isEmpty) locales[0].language else Locale.getDefault().language
+        }
+
         fun wrapContext(base: Context): Context {
             val prefs = base.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val tag = prefs.getString(KEY_LANGUAGE, AppLanguage.SYSTEM.tag).orEmpty()
-            if (tag.isEmpty()) return base
-            val locale = Locale.forLanguageTag(tag)
+            val effective = AppLanguage.fromSavedTagOrDefault(
+                savedTag = prefs.getString(KEY_LANGUAGE, null),
+                systemLanguageCode = systemLanguageCode(base),
+            )
+            val locale = Locale.forLanguageTag(effective.tag)
             val config = Configuration(base.resources.configuration)
             config.setLocale(locale)
             config.setLocales(LocaleList(locale))

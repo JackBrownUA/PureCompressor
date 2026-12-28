@@ -147,20 +147,12 @@ object MediaStoreSaver {
         val dir = DocumentFile.fromTreeUri(context, treeUri) ?: return null
         if (!dir.exists() || !dir.isDirectory || !dir.canWrite()) return null
 
-        val baseNoExt = displayName.substringBeforeLast('.')
+        // Let SAF DocumentsProvider handle duplicate name suffixes atomically (avoids O(N^2) findFile IPC scans).
         val ext = displayName.substringAfterLast('.', "")
-        var candidateName = displayName
-        var counter = 1
-        while (dir.findFile(candidateName) != null && counter <= 999) {
-            candidateName = if (ext.isNotEmpty()) "${baseNoExt}_$counter.$ext" else "${baseNoExt}_$counter"
-            counter++
-        }
-
-        // DocumentFile.createFile appends extension automatically for known MIME types on some providers
-        val createName = if (ext.isNotEmpty() && candidateName.endsWith(".$ext", ignoreCase = true)) {
-            candidateName.dropLast(ext.length + 1)
+        val createName = if (ext.isNotEmpty() && displayName.endsWith(".$ext", ignoreCase = true)) {
+            displayName.dropLast(ext.length + 1)
         } else {
-            candidateName
+            displayName
         }
 
         val docFile = dir.createFile(mimeType, createName)

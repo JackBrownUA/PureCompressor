@@ -34,7 +34,6 @@ import com.purecompressor.app.PhotoUiState
 import com.purecompressor.app.R
 import com.purecompressor.app.data.PhotoCompressMode
 import com.purecompressor.app.data.TargetSizeScale
-import com.purecompressor.app.engine.PhotoCompressionMath
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -433,7 +432,7 @@ internal fun MediaSelectionCard(
                         stringResource(
                             R.string.selection_with_size,
                             countText,
-                            PhotoCompressionMath.formatBytes(selectedTotalBytes),
+                            formatLocalizedBytes(selectedTotalBytes),
                         )
                     } else {
                         countText

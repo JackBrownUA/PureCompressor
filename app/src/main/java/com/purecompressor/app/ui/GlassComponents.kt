@@ -1,11 +1,19 @@
 package com.purecompressor.app.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -37,7 +45,6 @@ import androidx.compose.material.icons.rounded.Transform
 import androidx.compose.material.icons.rounded.VideoSettings
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,10 +59,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -80,9 +92,29 @@ import androidx.compose.ui.unit.sp
 import com.purecompressor.app.R
 import com.purecompressor.app.data.BatchProgress
 import com.purecompressor.app.engine.PhotoCompressionMath
+import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.tanh
+
+@Composable
+fun formatLocalizedBytes(bytes: Long): String {
+    val absBytes = max(0L, bytes)
+    val unitB = stringResource(R.string.unit_b)
+    val unitKb = stringResource(R.string.unit_kb)
+    val unitMb = stringResource(R.string.unit_mb)
+    val unitGb = stringResource(R.string.unit_gb)
+    return when {
+        absBytes >= 1024L * 1024L * 1024L ->
+            "${String.format(Locale.US, "%.2f", absBytes / (1024.0 * 1024.0 * 1024.0))} $unitGb"
+        absBytes >= 1024L * 1024L ->
+            "${String.format(Locale.US, "%.2f", absBytes / (1024.0 * 1024.0))} $unitMb"
+        absBytes >= 1024L ->
+            "${String.format(Locale.US, "%.1f", absBytes / 1024.0)} $unitKb"
+        else -> "$absBytes $unitB"
+    }
+}
 
 @Composable
 fun GlassHeader(
@@ -197,9 +229,10 @@ fun LiquidGlassCard(
 
 /**
  * Tactile Apple/Liquid Glass expanding slider:
- * - 48dp hit target height for effortless finger grab
+ * - 44dp hit target height for effortless finger grab
  * - Track smoothly expands/thickens (10dp -> 22dp) with bouncy spring when pressed/dragged
- * - 1:1 direct pointer tracking with zero drag lag + haptic ticks on discrete step changes
+ * - Axis-locked horizontal drag so vertical page scrolling over the slider is never hijacked
+ * - 1:1 direct pointer tracking with zero drag lag + haptic ticks on step changes
  */
 @Composable
 fun LiquidExpandingSlider(
@@ -279,17 +312,41 @@ fun LiquidExpandingSlider(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     if (!currentEnabled) return@awaitEachGesture
-                    isPressed = true
+                    val startPos = down.position
+                    val lockSlop = 6.dp.toPx()
+                    var axisLockedHorizontal = false
+                    var axisLockedVertical = false
                     lastHapticBucket = -1
-                    down.consume()
-                    currentOnValueChange(mapXToValue(down.position.x))
+                    isPressed = true
+
                     try {
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) break
-                            change.consume()
-                            currentOnValueChange(mapXToValue(change.position.x))
+                            if (!change.pressed) {
+                                // Clean tap without vertical scroll -> jump to tapped value
+                                if (!axisLockedVertical && !axisLockedHorizontal && !change.isConsumed) {
+                                    currentOnValueChange(mapXToValue(change.position.x))
+                                }
+                                break
+                            }
+                            if (!axisLockedHorizontal && !axisLockedVertical) {
+                                val dx = abs(change.position.x - startPos.x)
+                                val dy = abs(change.position.y - startPos.y)
+                                if (dx > lockSlop || dy > lockSlop) {
+                                    if (dx >= dy) {
+                                        axisLockedHorizontal = true
+                                    } else {
+                                        axisLockedVertical = true
+                                        isPressed = false
+                                        break
+                                    }
+                                }
+                            }
+                            if (axisLockedHorizontal) {
+                                change.consume()
+                                currentOnValueChange(mapXToValue(change.position.x))
+                            }
                         }
                     } finally {
                         isPressed = false
@@ -298,7 +355,6 @@ fun LiquidExpandingSlider(
             },
         contentAlignment = Alignment.Center,
     ) {
-        // Frosted glass outer track
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -307,7 +363,6 @@ fun LiquidExpandingSlider(
                 .background(palette.track.copy(alpha = if (palette.isLight) 0.72f else 0.85f))
                 .drawWithContent {
                     drawContent()
-                    // Active glowing fill
                     val fillW = (size.width * fraction).coerceIn(size.height * 0.45f, size.width)
                     drawRoundRect(
                         brush = Brush.horizontalGradient(
@@ -316,10 +371,9 @@ fun LiquidExpandingSlider(
                                 accentColor,
                             ),
                         ),
-                        size = androidx.compose.ui.geometry.Size(fillW, size.height),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f),
+                        size = Size(fillW, size.height),
+                        cornerRadius = CornerRadius(size.height / 2f),
                     )
-                    // Liquid Glass top specular highlight across the track
                     drawLine(
                         brush = Brush.horizontalGradient(
                             listOf(
@@ -332,7 +386,6 @@ fun LiquidExpandingSlider(
                         end = Offset(size.width - size.height * 0.4f, 1.dp.toPx()),
                         strokeWidth = 1.dp.toPx(),
                     )
-                    // Subtle glass knob indicator inside active end
                     val knobRadius = (size.height * 0.34f).coerceAtLeast(3.dp.toPx())
                     val knobX = (fillW - size.height * 0.5f).coerceIn(
                         size.height * 0.5f,
@@ -704,7 +757,6 @@ fun LiquidFloatingBottomNav(
                 label = "navPillX",
             )
 
-            // 1:1 tracking while dragging, bouncy spring when settled
             val activeLensX = if (isDragging) dragLensX else springX
             val visualActiveIndex = if (isDragging) hoveredIndex else selectedIndex
 
@@ -753,7 +805,6 @@ fun LiquidFloatingBottomNav(
                 )
             }
 
-            // Unified tap + horizontal swipe/drag surface over all tabs
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -875,6 +926,148 @@ fun LiquidFloatingBottomNav(
     }
 }
 
+/**
+ * Custom animated compression badge mirroring the PureCompressor A2 icon:
+ * Emerald (left) & Cyan (right) arrows rhythmically squeeze a mini pearl photo card inward.
+ */
+@Composable
+private fun CompressingBadgeAnimation(
+    palette: GlassPalette,
+    modifier: Modifier = Modifier,
+) {
+    val infinite = rememberInfiniteTransition(label = "compressAnim")
+    val squeeze by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 720, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "compressSqueeze",
+    )
+
+    Surface(
+        modifier = modifier.size(34.dp),
+        shape = RoundedCornerShape(11.dp),
+        color = palette.green.copy(alpha = if (palette.isLight) 0.12f else 0.16f),
+        border = BorderStroke(1.dp, palette.green.copy(alpha = 0.35f + 0.25f * squeeze)),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+            val w = size.width
+            val h = size.height
+            val cy = h / 2f
+
+            // Center mini photo card gently squeezing horizontally
+            val cardW = w * (0.40f - 0.09f * squeeze)
+            val cardH = h * (0.64f + 0.04f * squeeze)
+            val cardLeft = (w - cardW) / 2f
+            val cardTop = (h - cardH) / 2f
+
+            drawRoundRect(
+                color = if (palette.isLight) palette.text else Color(0xFFF2F5F9),
+                topLeft = Offset(cardLeft, cardTop),
+                size = Size(cardW, cardH),
+                cornerRadius = CornerRadius(3.dp.toPx()),
+            )
+            // Inner dark recessed frame
+            val pad = 2.dp.toPx()
+            drawRoundRect(
+                color = Color(0xFF334B59),
+                topLeft = Offset(cardLeft + pad, cardTop + pad),
+                size = Size((cardW - pad * 2f).coerceAtLeast(1f), (cardH * 0.56f).coerceAtLeast(1f)),
+                cornerRadius = CornerRadius(1.5.dp.toPx()),
+            )
+
+            // Left emerald arrow pushing right
+            val arrowShift = w * 0.09f * squeeze
+            val stroke = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            val leftTipX = cardLeft - 2.dp.toPx() + arrowShift * 0.35f
+            val leftPath = Path().apply {
+                moveTo(1.5.dp.toPx() + arrowShift, cy)
+                lineTo(leftTipX, cy)
+                moveTo(leftTipX - 3.dp.toPx(), cy - 3.dp.toPx())
+                lineTo(leftTipX, cy)
+                lineTo(leftTipX - 3.dp.toPx(), cy + 3.dp.toPx())
+            }
+            drawPath(path = leftPath, color = palette.green, style = stroke)
+
+            // Right cyan arrow pushing left
+            val rightTipX = cardLeft + cardW + 2.dp.toPx() - arrowShift * 0.35f
+            val rightPath = Path().apply {
+                moveTo(w - 1.5.dp.toPx() - arrowShift, cy)
+                lineTo(rightTipX, cy)
+                moveTo(rightTipX + 3.dp.toPx(), cy - 3.dp.toPx())
+                lineTo(rightTipX, cy)
+                lineTo(rightTipX + 3.dp.toPx(), cy + 3.dp.toPx())
+            }
+            drawPath(path = rightPath, color = palette.blue, style = stroke)
+        }
+    }
+}
+
+@Composable
+private fun LiquidShimmerProgressBar(
+    fraction: Float,
+    isRunning: Boolean,
+    barColor: Color,
+    trackColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val smoothFraction by animateFloatAsState(
+        targetValue = fraction.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        label = "progressFill",
+    )
+    val infinite = rememberInfiniteTransition(label = "progressShimmer")
+    val shimmerX by infinite.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1250, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "shimmerOffset",
+    )
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(9.dp)
+            .clip(CircleShape),
+    ) {
+        val radius = CornerRadius(size.height / 2f)
+        drawRoundRect(color = trackColor, size = size, cornerRadius = radius)
+
+        val fillW = (size.width * smoothFraction).coerceAtLeast(if (isRunning) size.height else 0f)
+        if (fillW > 0f) {
+            drawRoundRect(
+                brush = Brush.horizontalGradient(
+                    listOf(barColor.copy(alpha = 0.85f), barColor),
+                ),
+                size = Size(fillW, size.height),
+                cornerRadius = radius,
+            )
+            if (isRunning) {
+                val bandW = size.width * 0.28f
+                val cx = size.width * shimmerX
+                drawRoundRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.45f),
+                            Color.Transparent,
+                        ),
+                        startX = cx - bandW / 2f,
+                        endX = cx + bandW / 2f,
+                    ),
+                    size = Size(fillW, size.height),
+                    cornerRadius = radius,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun BatchProgressCard(
     progress: BatchProgress,
@@ -900,19 +1093,39 @@ fun BatchProgressCard(
     )
     val allFailed = progress.isFinished && !progress.cancelled && progress.succeeded == 0 && progress.failed > 0
 
+    val doneBadgeScale by animateFloatAsState(
+        targetValue = if (progress.isFinished) 1f else 0.5f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "doneBadgeScale",
+    )
+
     LiquidGlassCard(palette = palette, cornerRadiusDp = 22) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (progress.isFinished && !progress.cancelled) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                if (progress.isRunning) {
+                    CompressingBadgeAnimation(palette = palette)
+                    Spacer(Modifier.width(10.dp))
+                } else if (progress.isFinished && !progress.cancelled) {
                     Icon(
                         imageVector = if (allFailed) Icons.Rounded.Warning else Icons.Rounded.CheckCircle,
                         contentDescription = null,
                         tint = if (allFailed) palette.amber else palette.green,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier
+                            .size(22.dp)
+                            .graphicsLayer {
+                                scaleX = doneBadgeScale
+                                scaleY = doneBadgeScale
+                            },
                     )
                     Spacer(Modifier.width(8.dp))
                 }
@@ -943,6 +1156,8 @@ fun BatchProgressCard(
                     color = palette.text,
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -988,7 +1203,7 @@ fun BatchProgressCard(
         }
 
         if (progress.currentName.isNotBlank() && progress.isRunning) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = progress.currentName,
                 color = palette.subtext,
@@ -1000,15 +1215,11 @@ fun BatchProgressCard(
 
         Spacer(Modifier.height(10.dp))
 
-        LinearProgressIndicator(
-            progress = { fraction },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(7.dp)
-                .clip(CircleShape),
-            color = if (progress.cancelled || allFailed) palette.amber else palette.green,
+        LiquidShimmerProgressBar(
+            fraction = fraction,
+            isRunning = progress.isRunning,
+            barColor = if (progress.cancelled || allFailed) palette.amber else palette.green,
             trackColor = palette.track,
-            strokeCap = StrokeCap.Round,
         )
 
         Spacer(Modifier.height(10.dp))
@@ -1021,7 +1232,7 @@ fun BatchProgressCard(
             val savedLabel = if (progress.savedBytes > 0L) {
                 stringResource(
                     R.string.progress_saved,
-                    PhotoCompressionMath.formatBytes(progress.savedBytes),
+                    formatLocalizedBytes(progress.savedBytes),
                     savedPct,
                 )
             } else {
