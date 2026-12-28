@@ -1,8 +1,11 @@
 package com.purecompressor.app
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.LocaleList
+import android.provider.DocumentsContract
 import androidx.annotation.StringRes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,10 +24,18 @@ enum class ThemeMode(val key: String, @StringRes val labelRes: Int) {
     }
 }
 
-enum class AppLanguage(val tag: String, @StringRes val labelRes: Int) {
-    SYSTEM("", R.string.language_system),
-    ENGLISH("en", R.string.language_english),
-    RUSSIAN("ru", R.string.language_russian),
+enum class AppLanguage(
+    val tag: String,
+    @StringRes val labelRes: Int,
+    val isPendingTranslation: Boolean = false,
+) {
+    SYSTEM("", R.string.language_system, false),
+    ENGLISH("en", R.string.language_english, false),
+    RUSSIAN("ru", R.string.language_russian, false),
+    UKRAINIAN("uk", R.string.language_ukrainian, true),
+    GERMAN("de", R.string.language_german, true),
+    SPANISH("es", R.string.language_spanish, true),
+    LITHUANIAN("lt", R.string.language_lithuanian, true),
     ;
 
     companion object {
@@ -34,7 +45,8 @@ enum class AppLanguage(val tag: String, @StringRes val labelRes: Int) {
 }
 
 class SettingsStore(context: Context) {
-    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _themeMode = MutableStateFlow(
         ThemeMode.fromKey(prefs.getString(KEY_THEME, ThemeMode.SYSTEM.key))
@@ -51,6 +63,16 @@ class SettingsStore(context: Context) {
     )
     val preserveExif: StateFlow<Boolean> = _preserveExif.asStateFlow()
 
+    private val _photoOutputTreeUri = MutableStateFlow(
+        prefs.getString(KEY_PHOTO_OUTPUT_URI, null)?.takeIf { it.isNotBlank() }?.let(Uri::parse)
+    )
+    val photoOutputTreeUri: StateFlow<Uri?> = _photoOutputTreeUri.asStateFlow()
+
+    private val _videoOutputTreeUri = MutableStateFlow(
+        prefs.getString(KEY_VIDEO_OUTPUT_URI, null)?.takeIf { it.isNotBlank() }?.let(Uri::parse)
+    )
+    val videoOutputTreeUri: StateFlow<Uri?> = _videoOutputTreeUri.asStateFlow()
+
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit().putString(KEY_THEME, mode.key).apply()
         _themeMode.value = mode
@@ -66,11 +88,40 @@ class SettingsStore(context: Context) {
         _preserveExif.value = preserve
     }
 
+    fun setPhotoOutputTreeUri(uri: Uri?) {
+        if (uri != null) {
+            takePersistableTreePermission(uri)
+            prefs.edit().putString(KEY_PHOTO_OUTPUT_URI, uri.toString()).apply()
+        } else {
+            prefs.edit().remove(KEY_PHOTO_OUTPUT_URI).apply()
+        }
+        _photoOutputTreeUri.value = uri
+    }
+
+    fun setVideoOutputTreeUri(uri: Uri?) {
+        if (uri != null) {
+            takePersistableTreePermission(uri)
+            prefs.edit().putString(KEY_VIDEO_OUTPUT_URI, uri.toString()).apply()
+        } else {
+            prefs.edit().remove(KEY_VIDEO_OUTPUT_URI).apply()
+        }
+        _videoOutputTreeUri.value = uri
+    }
+
+    private fun takePersistableTreePermission(uri: Uri) {
+        runCatching {
+            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            appContext.contentResolver.takePersistableUriPermission(uri, flags)
+        }
+    }
+
     companion object {
         private const val PREFS_NAME = "purecompressor_prefs"
         private const val KEY_THEME = "theme_mode"
         private const val KEY_LANGUAGE = "app_language"
         private const val KEY_PRESERVE_EXIF = "preserve_exif"
+        private const val KEY_PHOTO_OUTPUT_URI = "photo_output_tree_uri"
+        private const val KEY_VIDEO_OUTPUT_URI = "video_output_tree_uri"
         const val PHOTO_OUTPUT_FOLDER = "Pictures/PureCompressor"
         const val VIDEO_OUTPUT_FOLDER = "Movies/PureCompressor"
 
@@ -83,6 +134,15 @@ class SettingsStore(context: Context) {
             config.setLocale(locale)
             config.setLocales(LocaleList(locale))
             return base.createConfigurationContext(config)
+        }
+
+        fun formatOutputFolderLabel(treeUri: Uri?, defaultFolder: String): String {
+            if (treeUri == null) return defaultFolder
+            return runCatching {
+                val docId = DocumentsContract.getTreeDocumentId(treeUri)
+                val cleanPath = docId.substringAfter(':', docId).trim('/')
+                cleanPath.ifBlank { defaultFolder }
+            }.getOrDefault(defaultFolder)
         }
     }
 }

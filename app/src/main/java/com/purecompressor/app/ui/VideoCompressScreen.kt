@@ -28,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.purecompressor.app.R
-import com.purecompressor.app.SettingsStore
 import com.purecompressor.app.VideoUiState
 import com.purecompressor.app.data.VideoCodecOption
 import com.purecompressor.app.data.VideoPreset
@@ -38,6 +37,7 @@ import java.util.Locale
 fun VideoCompressScreen(
     palette: GlassPalette,
     state: VideoUiState,
+    outputFolderLabel: String,
     onVideosPicked: (List<Uri>) -> Unit,
     onFolderPicked: (Uri?) -> Unit,
     onClear: () -> Unit,
@@ -211,7 +211,7 @@ fun VideoCompressScreen(
         BatchProgressCard(
             progress = state.progress,
             palette = palette,
-            outputFolderLabel = SettingsStore.VIDEO_OUTPUT_FOLDER,
+            outputFolderLabel = outputFolderLabel,
             showItemPercent = true,
             onCancel = onCancel,
             onDismiss = onDismissProgress,

@@ -15,17 +15,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Collections
 import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -34,28 +28,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.purecompressor.app.PhotoUiState
 import com.purecompressor.app.R
-import com.purecompressor.app.SettingsStore
 import com.purecompressor.app.data.PhotoCompressMode
-import com.purecompressor.app.data.SizeUnit
+import com.purecompressor.app.data.TargetSizeScale
 import com.purecompressor.app.engine.PhotoCompressionMath
+import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun PhotoCompressScreen(
     palette: GlassPalette,
     state: PhotoUiState,
     preserveExif: Boolean,
+    outputFolderLabel: String,
     onPhotosPicked: (List<Uri>) -> Unit,
     onFolderPicked: (Uri?) -> Unit,
     onClear: () -> Unit,
     onModeChange: (PhotoCompressMode) -> Unit,
     onQualityChange: (Float) -> Unit,
-    onTargetInputChange: (String) -> Unit,
-    onTargetUnitChange: (SizeUnit) -> Unit,
+    onTargetSizeIndexChange: (Int) -> Unit,
     onStart: () -> Unit,
     onCancel: () -> Unit,
     onDismissProgress: () -> Unit,
@@ -73,12 +67,8 @@ fun PhotoCompressScreen(
         onFolderPicked(treeUri)
     }
 
-    val targetBytes = remember(state.targetInput, state.targetUnit) {
-        PhotoCompressionMath.parseTargetSizeBytes(state.targetInput, state.targetUnit)
-    }
     val totalSelectedBytes = remember(state.selectedItems) { state.selectedItems.sumOf { it.sizeBytes } }
-    val canStart = state.selectedItems.isNotEmpty() && !state.progress.isRunning &&
-        (state.mode == PhotoCompressMode.QUALITY || targetBytes != null)
+    val canStart = state.selectedItems.isNotEmpty() && !state.progress.isRunning
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -175,16 +165,13 @@ fun PhotoCompressScreen(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                Slider(
+                LiquidExpandingSlider(
                     value = state.quality,
                     onValueChange = onQualityChange,
                     valueRange = 10f..95f,
+                    palette = palette,
+                    accentColor = palette.green,
                     enabled = !state.progress.isRunning,
-                    colors = SliderDefaults.colors(
-                        thumbColor = palette.green,
-                        activeTrackColor = palette.green,
-                        inactiveTrackColor = palette.track,
-                    ),
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -194,79 +181,67 @@ fun PhotoCompressScreen(
                     Text(stringResource(R.string.photo_quality_max), color = palette.subtext, fontSize = 11.sp)
                 }
             } else {
-                Text(
-                    text = stringResource(R.string.photo_target_hint),
-                    color = palette.subtext,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
+                val targetKb = TargetSizeScale.kbAt(state.targetSizeIndex)
+                val targetDisplay = formatTargetKb(
+                    kb = targetKb,
+                    kbUnit = stringResource(R.string.unit_kb),
+                    mbUnit = stringResource(R.string.unit_mb),
                 )
-                Spacer(Modifier.height(8.dp))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedTextField(
-                        value = state.targetInput,
-                        onValueChange = { input ->
-                            if (input.length <= 7 && input.all { it.isDigit() || it == '.' || it == ',' }) {
-                                onTargetInputChange(input)
-                            }
-                        },
-                        singleLine = true,
-                        enabled = !state.progress.isRunning,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        shape = RoundedCornerShape(14.dp),
-                        isError = targetBytes == null,
-                        placeholder = { Text("500") },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = palette.green,
-                            unfocusedBorderColor = palette.cardBorder,
-                            focusedTextColor = palette.text,
-                            unfocusedTextColor = palette.text,
-                        ),
-                        modifier = Modifier.weight(1f),
+                    Text(
+                        text = stringResource(R.string.photo_target_hint),
+                        color = palette.subtext,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
                     )
-                    SizeUnit.entries.forEach { unit ->
-                        val selected = state.targetUnit == unit
-                        TactileGlassPill(
-                            onClick = { onTargetUnitChange(unit) },
-                            palette = palette,
-                            accentColor = palette.green,
-                            selected = selected,
-                            enabled = !state.progress.isRunning,
-                            cornerRadiusDp = 14,
-                            modifier = Modifier
-                                .width(58.dp)
-                                .height(50.dp),
-                        ) {
-                            Text(
-                                text = stringResource(unit.labelRes),
-                                color = if (selected) palette.text else palette.subtext,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
+                    Text(
+                        text = targetDisplay,
+                        color = palette.green,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
+
+                LiquidExpandingSlider(
+                    value = state.targetSizeIndex.toFloat(),
+                    onValueChange = { onTargetSizeIndexChange(it.roundToInt()) },
+                    valueRange = 0f..TargetSizeScale.maxIndex.toFloat(),
+                    steps = TargetSizeScale.maxIndex - 1,
+                    palette = palette,
+                    accentColor = palette.green,
+                    enabled = !state.progress.isRunning,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(stringResource(R.string.photo_target_min), color = palette.subtext, fontSize = 11.sp)
+                    Text(stringResource(R.string.photo_target_max), color = palette.subtext, fontSize = 11.sp)
+                }
+
                 Spacer(Modifier.height(10.dp))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val quickPresets = listOf(
-                        Triple(R.string.preset_200kb, "200", SizeUnit.KB),
-                        Triple(R.string.preset_500kb, "500", SizeUnit.KB),
-                        Triple(R.string.preset_1mb, "1", SizeUnit.MB),
-                        Triple(R.string.preset_2mb, "2", SizeUnit.MB),
+                        R.string.preset_200kb to 200,
+                        R.string.preset_500kb to 500,
+                        R.string.preset_1mb to 1024,
+                        R.string.preset_2mb to 2048,
                     )
-                    quickPresets.forEach { (labelRes, value, unit) ->
-                        val isMatch = state.targetInput == value && state.targetUnit == unit
+                    quickPresets.forEach { (labelRes, presetKb) ->
+                        val presetIdx = TargetSizeScale.nearestIndexForKb(presetKb)
+                        val isMatch = state.targetSizeIndex == presetIdx
                         TactileGlassPill(
-                            onClick = {
-                                onTargetInputChange(value)
-                                onTargetUnitChange(unit)
-                            },
+                            onClick = { onTargetSizeIndexChange(presetIdx) },
                             palette = palette,
                             accentColor = palette.blue,
                             selected = isMatch,
@@ -322,11 +297,24 @@ fun PhotoCompressScreen(
         BatchProgressCard(
             progress = state.progress,
             palette = palette,
-            outputFolderLabel = SettingsStore.PHOTO_OUTPUT_FOLDER,
+            outputFolderLabel = outputFolderLabel,
             onCancel = onCancel,
             onDismiss = onDismissProgress,
         )
     }
+}
+
+private fun formatTargetKb(kb: Int, kbUnit: String, mbUnit: String): String {
+    if (kb < 1024) return "$kb $kbUnit"
+    val mb = kb / 1024.0
+    val formatted = if (kb % 1024 == 0) {
+        "${kb / 1024}"
+    } else if (kb % 512 == 0) {
+        String.format(Locale.US, "%.1f", mb)
+    } else {
+        String.format(Locale.US, "%.2f", mb)
+    }
+    return "$formatted $mbUnit"
 }
 
 @Composable

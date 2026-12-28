@@ -16,8 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Collections
 import androidx.compose.material.icons.rounded.Transform
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -29,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.purecompressor.app.ConvertUiState
 import com.purecompressor.app.R
-import com.purecompressor.app.SettingsStore
 import com.purecompressor.app.data.OutputImageFormat
 
 @Composable
@@ -37,6 +34,7 @@ fun FormatConvertScreen(
     palette: GlassPalette,
     state: ConvertUiState,
     preserveExif: Boolean,
+    outputFolderLabel: String,
     onPhotosPicked: (List<Uri>) -> Unit,
     onFolderPicked: (Uri?) -> Unit,
     onClear: () -> Unit,
@@ -170,16 +168,13 @@ fun FormatConvertScreen(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                Slider(
+                LiquidExpandingSlider(
                     value = state.quality,
                     onValueChange = onQualityChange,
                     valueRange = 10f..95f,
+                    palette = palette,
+                    accentColor = palette.green,
                     enabled = !state.progress.isRunning,
-                    colors = SliderDefaults.colors(
-                        thumbColor = palette.green,
-                        activeTrackColor = palette.green,
-                        inactiveTrackColor = palette.track,
-                    ),
                 )
             } else {
                 Spacer(Modifier.height(12.dp))
@@ -225,7 +220,7 @@ fun FormatConvertScreen(
         BatchProgressCard(
             progress = state.progress,
             palette = palette,
-            outputFolderLabel = SettingsStore.PHOTO_OUTPUT_FOLDER,
+            outputFolderLabel = outputFolderLabel,
             onCancel = onCancel,
             onDismiss = onDismissProgress,
         )

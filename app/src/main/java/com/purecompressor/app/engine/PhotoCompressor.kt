@@ -3,11 +3,13 @@ package com.purecompressor.app.engine
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.net.Uri
 import android.os.Build
 import androidx.exifinterface.media.ExifInterface
 import com.purecompressor.app.data.BatchProgress
+import com.purecompressor.app.data.FailedMediaItem
 import com.purecompressor.app.data.MediaStoreSaver
 import com.purecompressor.app.data.OutputImageFormat
 import com.purecompressor.app.data.PhotoCompressMode
@@ -28,8 +30,10 @@ import java.io.FileOutputStream
  * - Quality slider mode (10–95%)
  * - Target File Size mode (binary search on quality + iterative smart downscaling + EXIF reserve & overshoot guard)
  * - Streaming URI decode & EXIF read (low peak RAM even on 48–200 MP camera photos)
+ * - ImageDecoder fallback on API 28+ for HEIC/HEIF/AVIF/UltraHDR
  * - Proper EXIF orientation normalization (no sideways outputs)
  * - Optional EXIF metadata preservation or stripping
+ * - Resilient batch processing: per-file errors never abort the rest of the album
  */
 object PhotoCompressor {
 
@@ -65,6 +69,7 @@ object PhotoCompressor {
         quality: Int,
         targetSizeBytes: Long?,
         preserveExif: Boolean,
+        customOutputTreeUri: Uri? = null,
     ): Flow<BatchProgress> = flow {
         val total = items.size
         var savedBytes = 0L
@@ -72,6 +77,7 @@ object PhotoCompressor {
         var outputTotal = 0L
         var succeeded = 0
         var failed = 0
+        val failedItems = mutableListOf<FailedMediaItem>()
         var lastError: String? = null
 
         emit(BatchProgress(current = 0, total = total, isRunning = true))
@@ -88,6 +94,7 @@ object PhotoCompressor {
                     outputTotalBytes = outputTotal,
                     succeeded = succeeded,
                     failed = failed,
+                    failedItems = failedItems.toList(),
                     isRunning = true,
                     errorMessage = lastError,
                 )
@@ -101,6 +108,7 @@ object PhotoCompressor {
                     quality = quality.coerceIn(PhotoCompressionMath.MIN_QUALITY, PhotoCompressionMath.MAX_QUALITY),
                     targetSizeBytes = targetSizeBytes,
                     preserveExif = preserveExif,
+                    customOutputTreeUri = customOutputTreeUri,
                 )
                 val itemOrig = if (item.sizeBytes > 0L) item.sizeBytes else result.originalBytes
                 originalTotal += itemOrig
@@ -114,7 +122,9 @@ object PhotoCompressor {
                 throw ce
             } catch (t: Throwable) {
                 failed++
-                lastError = t.localizedMessage?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName
+                val reason = t.localizedMessage?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName
+                lastError = reason
+                failedItems.add(FailedMediaItem(displayName = item.displayName, reason = reason))
             }
         }
 
@@ -127,6 +137,7 @@ object PhotoCompressor {
                 outputTotalBytes = outputTotal,
                 succeeded = succeeded,
                 failed = failed,
+                failedItems = failedItems.toList(),
                 isRunning = false,
                 isFinished = true,
                 errorMessage = lastError,
@@ -139,6 +150,11 @@ object PhotoCompressor {
         val outputBytes: Long,
     )
 
+    internal data class DecodedBitmapResult(
+        val bitmap: Bitmap,
+        val orientationAlreadyApplied: Boolean,
+    )
+
     private suspend fun compressSingle(
         context: Context,
         item: SelectedMediaItem,
@@ -146,6 +162,7 @@ object PhotoCompressor {
         quality: Int,
         targetSizeBytes: Long?,
         preserveExif: Boolean,
+        customOutputTreeUri: Uri?,
     ): SingleResult {
         val originalBytes = if (item.sizeBytes > 0L) {
             item.sizeBytes
@@ -159,8 +176,12 @@ object PhotoCompressor {
         ) ?: ExifInterface.ORIENTATION_NORMAL
 
         val decoded = decodeSampledBitmapFromUri(context, item.uri, MAX_INITIAL_EDGE)
-            ?: throw IllegalStateException("Cannot decode image: ${item.displayName}")
-        val oriented = applyExifOrientation(decoded, orientation)
+            ?: throw IllegalStateException("Cannot decode image")
+        val oriented = if (decoded.orientationAlreadyApplied) {
+            decoded.bitmap
+        } else {
+            applyExifOrientation(decoded.bitmap, orientation)
+        }
 
         val resolvedFormat = PhotoCompressionMath.resolveImageFormatFromMimeOrName(
             item.mimeType,
@@ -209,7 +230,7 @@ object PhotoCompressor {
                 }
             }
         } finally {
-            oriented.recycle()
+            if (!oriented.isRecycled) oriented.recycle()
         }
 
         val outName = PhotoCompressionMath.buildOutputFileName(
@@ -223,6 +244,7 @@ object PhotoCompressor {
             bytes = finalBytes,
             displayName = outName,
             mimeType = outputFormat.mimeType,
+            customTreeUri = customOutputTreeUri,
         )
 
         return SingleResult(
@@ -362,23 +384,69 @@ object PhotoCompressor {
         }.getOrNull()
     }
 
-    internal fun decodeSampledBitmapFromUri(context: Context, uri: Uri, maxEdge: Int): Bitmap? {
+    /**
+     * Decodes a URI into a downsampled ARGB_8888 Bitmap.
+     * Uses BitmapFactory first (bounds pass WITHOUT erroneously failing on null return from
+     * inJustDecodeBounds=true), then falls back to ImageDecoder on API 28+ (which natively
+     * handles HEIC, HEIF, AVIF, and UltraHDR and automatically applies EXIF orientation).
+     */
+    internal fun decodeSampledBitmapFromUri(
+        context: Context,
+        uri: Uri,
+        maxEdge: Int,
+    ): DecodedBitmapResult? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, bounds)
-        } ?: return null
+        val openedBounds = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, bounds)
+                true
+            } ?: false
+        }.getOrDefault(false)
 
-        var sampleSize = 1
-        while (bounds.outWidth / sampleSize > maxEdge || bounds.outHeight / sampleSize > maxEdge) {
-            sampleSize *= 2
+        if (openedBounds && bounds.outWidth > 0 && bounds.outHeight > 0) {
+            var sampleSize = 1
+            while (bounds.outWidth / sampleSize > maxEdge || bounds.outHeight / sampleSize > maxEdge) {
+                sampleSize *= 2
+            }
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            val bmp = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, opts)
+                }
+            }.getOrNull()
+            if (bmp != null) {
+                return DecodedBitmapResult(bitmap = bmp, orientationAlreadyApplied = false)
+            }
         }
-        val opts = BitmapFactory.Options().apply {
-            inSampleSize = sampleSize
-            inPreferredConfig = Bitmap.Config.ARGB_8888
+
+        // Fallback to ImageDecoder (API 28+) for HEIC / AVIF / UltraHDR / non-standard streams
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val bmp = runCatching {
+                val source = ImageDecoder.createSource(context.contentResolver, uri)
+                ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    val w = info.size.width
+                    val h = info.size.height
+                    val longest = maxOf(w, h)
+                    if (longest > maxEdge && longest > 0) {
+                        val scale = maxEdge.toDouble() / longest.toDouble()
+                        decoder.setTargetSize(
+                            (w * scale).toInt().coerceAtLeast(1),
+                            (h * scale).toInt().coerceAtLeast(1),
+                        )
+                    }
+                }
+            }.getOrNull()
+            if (bmp != null) {
+                // ImageDecoder automatically applies EXIF orientation
+                return DecodedBitmapResult(bitmap = bmp, orientationAlreadyApplied = true)
+            }
         }
-        return context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, opts)
-        }
+
+        return null
     }
 
     internal fun applyExifOrientation(bitmap: Bitmap, exifOrientation: Int): Bitmap {

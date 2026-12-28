@@ -21,6 +21,7 @@ import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import com.purecompressor.app.data.BatchProgress
+import com.purecompressor.app.data.FailedMediaItem
 import com.purecompressor.app.data.MediaStoreSaver
 import com.purecompressor.app.data.SelectedMediaItem
 import com.purecompressor.app.data.VideoCodecOption
@@ -59,6 +60,7 @@ object VideoCompressor {
         items: List<SelectedMediaItem>,
         preset: VideoPreset,
         codec: VideoCodecOption,
+        customOutputTreeUri: Uri? = null,
     ): Flow<BatchProgress> = callbackFlow {
         val total = items.size
         var savedBytes = 0L
@@ -66,6 +68,7 @@ object VideoCompressor {
         var outputTotal = 0L
         var succeeded = 0
         var failed = 0
+        val failedItems = mutableListOf<FailedMediaItem>()
         var lastError: String? = null
         var activeTransformer: Transformer? = null
         val mainHandler = Handler(Looper.getMainLooper())
@@ -86,6 +89,7 @@ object VideoCompressor {
                         currentItemPercent = 0,
                         succeeded = succeeded,
                         failed = failed,
+                        failedItems = failedItems.toList(),
                         isRunning = true,
                         errorMessage = lastError,
                     )
@@ -116,6 +120,7 @@ object VideoCompressor {
                                     currentItemPercent = pct,
                                     succeeded = succeeded,
                                     failed = failed,
+                                    failedItems = failedItems.toList(),
                                     isRunning = true,
                                     errorMessage = lastError,
                                 )
@@ -134,10 +139,15 @@ object VideoCompressor {
                             sourceFile = tmpOutput,
                             displayName = outName,
                             mimeType = "video/mp4",
+                            customTreeUri = customOutputTreeUri,
                         )
                     }
 
-                    val itemOrig = item.sizeBytes
+                    val itemOrig = if (item.sizeBytes > 0L) {
+                        item.sizeBytes
+                    } else {
+                        withContext(Dispatchers.IO) { PhotoCompressor.queryUriByteSize(context, item.uri) }
+                    }
                     val itemOut = saved.byteCount
                     if (itemOrig > 0L) originalTotal += itemOrig
                     outputTotal += itemOut
@@ -149,7 +159,9 @@ object VideoCompressor {
                     throw ce
                 } catch (t: Throwable) {
                     failed++
-                    lastError = t.localizedMessage?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName
+                    val reason = t.localizedMessage?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName
+                    lastError = reason
+                    failedItems.add(FailedMediaItem(displayName = item.displayName, reason = reason))
                     trySend(
                         BatchProgress(
                             current = index + 1,
@@ -160,6 +172,7 @@ object VideoCompressor {
                             outputTotalBytes = outputTotal,
                             succeeded = succeeded,
                             failed = failed,
+                            failedItems = failedItems.toList(),
                             isRunning = true,
                             errorMessage = lastError,
                         )
@@ -180,6 +193,7 @@ object VideoCompressor {
                     currentItemPercent = 100,
                     succeeded = succeeded,
                     failed = failed,
+                    failedItems = failedItems.toList(),
                     isRunning = false,
                     isFinished = true,
                     errorMessage = lastError,

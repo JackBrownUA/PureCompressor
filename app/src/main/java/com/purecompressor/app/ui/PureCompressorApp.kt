@@ -39,10 +39,20 @@ fun PureCompressorApp(
     val themeMode by settingsStore.themeMode.collectAsStateWithLifecycle()
     val appLanguage by settingsStore.appLanguage.collectAsStateWithLifecycle()
     val preserveExif by settingsStore.preserveExif.collectAsStateWithLifecycle()
+    val photoOutputTreeUri by settingsStore.photoOutputTreeUri.collectAsStateWithLifecycle()
+    val videoOutputTreeUri by settingsStore.videoOutputTreeUri.collectAsStateWithLifecycle()
+
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
     val photoState by viewModel.photoState.collectAsStateWithLifecycle()
     val videoState by viewModel.videoState.collectAsStateWithLifecycle()
     val convertState by viewModel.convertState.collectAsStateWithLifecycle()
+
+    val photoFolderLabel = remember(photoOutputTreeUri) {
+        SettingsStore.formatOutputFolderLabel(photoOutputTreeUri, SettingsStore.PHOTO_OUTPUT_FOLDER)
+    }
+    val videoFolderLabel = remember(videoOutputTreeUri) {
+        SettingsStore.formatOutputFolderLabel(videoOutputTreeUri, SettingsStore.VIDEO_OUTPUT_FOLDER)
+    }
 
     val systemDark = isSystemInDarkTheme()
     val isDark = when (themeMode) {
@@ -111,26 +121,27 @@ fun PureCompressorApp(
                                 palette = palette,
                                 state = photoState,
                                 preserveExif = preserveExif,
+                                outputFolderLabel = photoFolderLabel,
                                 onPhotosPicked = viewModel::onPhotosPicked,
                                 onFolderPicked = viewModel::onPhotoFolderPicked,
                                 onClear = viewModel::clearPhotos,
                                 onModeChange = viewModel::setPhotoMode,
                                 onQualityChange = viewModel::setPhotoQuality,
-                                onTargetInputChange = viewModel::setPhotoTargetInput,
-                                onTargetUnitChange = viewModel::setPhotoTargetUnit,
-                                onStart = { viewModel.startPhotoCompression(preserveExif) },
+                                onTargetSizeIndexChange = viewModel::setPhotoTargetSizeIndex,
+                                onStart = { viewModel.startPhotoCompression(preserveExif, photoOutputTreeUri) },
                                 onCancel = viewModel::cancelPhotoCompression,
                                 onDismissProgress = viewModel::dismissPhotoProgress,
                             )
                             MainTab.VIDEO -> VideoCompressScreen(
                                 palette = palette,
                                 state = videoState,
+                                outputFolderLabel = videoFolderLabel,
                                 onVideosPicked = viewModel::onVideosPicked,
                                 onFolderPicked = viewModel::onVideoFolderPicked,
                                 onClear = viewModel::clearVideos,
                                 onPresetChange = viewModel::setVideoPreset,
                                 onCodecChange = viewModel::setVideoCodec,
-                                onStart = viewModel::startVideoCompression,
+                                onStart = { viewModel.startVideoCompression(videoOutputTreeUri) },
                                 onCancel = viewModel::cancelVideoCompression,
                                 onDismissProgress = viewModel::dismissVideoProgress,
                             )
@@ -138,19 +149,20 @@ fun PureCompressorApp(
                                 palette = palette,
                                 state = convertState,
                                 preserveExif = preserveExif,
+                                outputFolderLabel = photoFolderLabel,
                                 onPhotosPicked = viewModel::onConvertPhotosPicked,
                                 onFolderPicked = viewModel::onConvertFolderPicked,
                                 onClear = viewModel::clearConvertPhotos,
                                 onFormatChange = viewModel::setConvertFormat,
                                 onQualityChange = viewModel::setConvertQuality,
-                                onStart = { viewModel.startFormatConversion(preserveExif) },
+                                onStart = { viewModel.startFormatConversion(preserveExif, photoOutputTreeUri) },
                                 onCancel = viewModel::cancelFormatConversion,
                                 onDismissProgress = viewModel::dismissConvertProgress,
                             )
                         }
                     }
                     // Bottom breathing room so content scrolls cleanly behind floating glass nav
-                    Spacer(Modifier.height(104.dp))
+                    Spacer(Modifier.height(124.dp))
                 }
             }
 
@@ -171,6 +183,10 @@ fun PureCompressorApp(
                 themeMode = themeMode,
                 appLanguage = appLanguage,
                 preserveExif = preserveExif,
+                photoFolderLabel = photoFolderLabel,
+                videoFolderLabel = videoFolderLabel,
+                hasCustomPhotoFolder = photoOutputTreeUri != null,
+                hasCustomVideoFolder = videoOutputTreeUri != null,
                 onThemeModeChange = { settingsStore.setThemeMode(it) },
                 onLanguageChange = { lang ->
                     if (lang != appLanguage) {
@@ -179,6 +195,8 @@ fun PureCompressorApp(
                     }
                 },
                 onPreserveExifChange = { settingsStore.setPreserveExif(it) },
+                onPhotoOutputFolderChange = { settingsStore.setPhotoOutputTreeUri(it) },
+                onVideoOutputFolderChange = { settingsStore.setVideoOutputTreeUri(it) },
                 onDismiss = { showSettings = false },
             )
         }

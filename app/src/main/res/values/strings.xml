@@ -5,7 +5,6 @@
     <string name="about_footer" translatable="false">Crafted by JackBrownUA • Powered by Gemini</string>
 
     <!-- Header & Navigation -->
-    <string name="header_subtitle">100% Offline • Zero Ads</string>
     <string name="cd_settings">Settings</string>
     <string name="cd_cancel">Cancel</string>
     <string name="tab_photos">Photos</string>
@@ -100,7 +99,7 @@
         <item quantity="one">%1$d file skipped due to error</item>
         <item quantity="other">%1$d files skipped due to error</item>
     </plurals>
-    <string name="progress_skipped_with_reason">%1$s: %2$s</string>
+    <string name="progress_failed_more">+%1$d more</string>
 
     <!-- Settings Sheet -->
     <string name="settings_title">Settings</string>
@@ -112,9 +111,17 @@
     <string name="language_system">System</string>
     <string name="language_english" translatable="false">English</string>
     <string name="language_russian" translatable="false">Русский</string>
+    <string name="language_ukrainian" translatable="false">Українська</string>
+    <string name="language_german" translatable="false">Deutsch</string>
+    <string name="language_spanish" translatable="false">Español</string>
+    <string name="language_lithuanian" translatable="false">Lietuvių</string>
+    <string name="language_picker_title">Choose language</string>
+    <string name="language_pending_badge">Soon</string>
     <string name="settings_preserve_exif_title">Preserve EXIF metadata</string>
     <string name="settings_preserve_exif_desc">Keep camera, date, and GPS tags. Turn off for maximum privacy.</string>
     <string name="settings_output_folders">Output Folders</string>
+    <string name="settings_folder_change">Change</string>
+    <string name="settings_folder_reset">Reset</string>
     <string name="settings_folder_photos">Photos: %1$s</string>
     <string name="settings_folder_videos">Videos: %1$s</string>
     <string name="settings_no_permissions">No storage or internet permissions required.</string>

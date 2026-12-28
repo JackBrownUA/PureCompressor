@@ -11,11 +11,10 @@ import com.purecompressor.app.data.OutputImageFormat
 import com.purecompressor.app.data.PhotoCompressMode
 import com.purecompressor.app.data.SafFolderScanner
 import com.purecompressor.app.data.SelectedMediaItem
-import com.purecompressor.app.data.SizeUnit
+import com.purecompressor.app.data.TargetSizeScale
 import com.purecompressor.app.data.VideoCodecOption
 import com.purecompressor.app.data.VideoPreset
 import com.purecompressor.app.engine.FormatConverter
-import com.purecompressor.app.engine.PhotoCompressionMath
 import com.purecompressor.app.engine.PhotoCompressor
 import com.purecompressor.app.engine.VideoCompressor
 import com.purecompressor.app.ui.MainTab
@@ -33,8 +32,7 @@ data class PhotoUiState(
     @StringRes val emptyFolderMessageRes: Int? = null,
     val mode: PhotoCompressMode = PhotoCompressMode.QUALITY,
     val quality: Float = 80f,
-    val targetInput: String = "500",
-    val targetUnit: SizeUnit = SizeUnit.KB,
+    val targetSizeIndex: Int = TargetSizeScale.defaultIndex,
     val progress: BatchProgress = BatchProgress(),
 )
 
@@ -98,12 +96,9 @@ class PureCompressorViewModel(application: Application) : AndroidViewModel(appli
         _photoState.update { it.copy(quality = quality) }
     }
 
-    fun setPhotoTargetInput(input: String) {
-        _photoState.update { it.copy(targetInput = input) }
-    }
-
-    fun setPhotoTargetUnit(unit: SizeUnit) {
-        _photoState.update { it.copy(targetUnit = unit) }
+    fun setPhotoTargetSizeIndex(index: Int) {
+        val clamped = index.coerceIn(0, TargetSizeScale.maxIndex)
+        _photoState.update { it.copy(targetSizeIndex = clamped) }
     }
 
     fun onPhotosPicked(uris: List<Uri>) {
@@ -150,11 +145,13 @@ class PureCompressorViewModel(application: Application) : AndroidViewModel(appli
         _photoState.update { it.copy(progress = BatchProgress()) }
     }
 
-    fun startPhotoCompression(preserveExif: Boolean) {
+    fun startPhotoCompression(
+        preserveExif: Boolean,
+        customOutputTreeUri: Uri? = null,
+    ) {
         val state = _photoState.value
-        val targetBytes = PhotoCompressionMath.parseTargetSizeBytes(state.targetInput, state.targetUnit)
+        val targetBytes = TargetSizeScale.bytesAt(state.targetSizeIndex)
         if (state.selectedItems.isEmpty() || state.progress.isRunning) return
-        if (state.mode == PhotoCompressMode.TARGET_SIZE && targetBytes == null) return
 
         photoJob?.cancel()
         val runId = ++photoRunId
@@ -169,8 +166,9 @@ class PureCompressorViewModel(application: Application) : AndroidViewModel(appli
                     items = state.selectedItems,
                     mode = state.mode,
                     quality = state.quality.toInt(),
-                    targetSizeBytes = targetBytes,
+                    targetSizeBytes = if (state.mode == PhotoCompressMode.TARGET_SIZE) targetBytes else null,
                     preserveExif = preserveExif,
+                    customOutputTreeUri = customOutputTreeUri,
                 ).collect { batch ->
                     if (photoRunId == runId) {
                         _photoState.update { it.copy(progress = batch) }
@@ -255,7 +253,7 @@ class PureCompressorViewModel(application: Application) : AndroidViewModel(appli
         _videoState.update { it.copy(progress = BatchProgress()) }
     }
 
-    fun startVideoCompression() {
+    fun startVideoCompression(customOutputTreeUri: Uri? = null) {
         val state = _videoState.value
         if (state.selectedItems.isEmpty() || state.progress.isRunning) return
 
@@ -272,6 +270,7 @@ class PureCompressorViewModel(application: Application) : AndroidViewModel(appli
                     items = state.selectedItems,
                     preset = state.preset,
                     codec = state.codec,
+                    customOutputTreeUri = customOutputTreeUri,
                 ).collect { batch ->
                     if (videoRunId == runId) {
                         _videoState.update { it.copy(progress = batch) }
@@ -356,7 +355,10 @@ class PureCompressorViewModel(application: Application) : AndroidViewModel(appli
         _convertState.update { it.copy(progress = BatchProgress()) }
     }
 
-    fun startFormatConversion(preserveExif: Boolean) {
+    fun startFormatConversion(
+        preserveExif: Boolean,
+        customOutputTreeUri: Uri? = null,
+    ) {
         val state = _convertState.value
         if (state.selectedItems.isEmpty() || state.progress.isRunning) return
 
@@ -374,6 +376,7 @@ class PureCompressorViewModel(application: Application) : AndroidViewModel(appli
                     targetFormat = state.targetFormat,
                     quality = state.quality.toInt(),
                     preserveExif = preserveExif,
+                    customOutputTreeUri = customOutputTreeUri,
                 ).collect { batch ->
                     if (convertRunId == runId) {
                         _convertState.update { it.copy(progress = batch) }

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Header & Navigation -->
-    <string name="header_subtitle">100% офлайн • Без рекламы</string>
     <string name="cd_settings">Настройки</string>
     <string name="cd_cancel">Отмена</string>
     <string name="tab_photos">Фото</string>
@@ -51,6 +50,8 @@
     <string name="photo_quality_min">10% (Минимум)</string>
     <string name="photo_quality_max">95% (Чётче)</string>
     <string name="photo_target_hint">Максимальный размер одного файла</string>
+    <string name="photo_target_min">50 КБ</string>
+    <string name="photo_target_max">5 МБ</string>
     <string name="preset_200kb">200 КБ</string>
     <string name="preset_500kb">500 КБ</string>
     <string name="preset_1mb">1 МБ</string>
@@ -106,7 +107,7 @@
         <item quantity="many">Пропущено %1$d файлов из-за ошибки</item>
         <item quantity="other">Пропущено %1$d файлов из-за ошибки</item>
     </plurals>
-    <string name="progress_skipped_with_reason">%1$s: %2$s</string>
+    <string name="progress_failed_more">и ещё %1$d</string>
 
     <!-- Settings Sheet -->
     <string name="settings_title">Настройки</string>
@@ -116,9 +117,13 @@
     <string name="theme_light">Светлая</string>
     <string name="settings_language">Язык</string>
     <string name="language_system">Системный</string>
+    <string name="language_picker_title">Выберите язык</string>
+    <string name="language_pending_badge">Скоро</string>
     <string name="settings_preserve_exif_title">Сохранять метаданные EXIF</string>
     <string name="settings_preserve_exif_desc">Оставлять камеру, дату и GPS. Выключите для максимальной приватности.</string>
     <string name="settings_output_folders">Папки сохранения</string>
+    <string name="settings_folder_change">Изменить</string>
+    <string name="settings_folder_reset">Сбросить</string>
     <string name="settings_folder_photos">Фото: %1$s</string>
     <string name="settings_folder_videos">Видео: %1$s</string>
     <string name="settings_no_permissions">Не требуются разрешения на память и интернет.</string>

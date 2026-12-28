@@ -7,13 +7,16 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 
 /**
  * Saves processed photos to Pictures/PureCompressor and videos to Movies/PureCompressor
- * using Scoped Storage (zero permissions on API 29+). Never overwrites or deletes originals.
+ * using Scoped Storage (zero permissions on API 29+), OR into a user-chosen SAF folder
+ * (via persisted OpenDocumentTree URI, also requiring zero manifest permissions).
+ * Never overwrites or deletes originals.
  */
 object MediaStoreSaver {
 
@@ -30,7 +33,22 @@ object MediaStoreSaver {
         bytes: ByteArray,
         displayName: String,
         mimeType: String,
+        customTreeUri: Uri? = null,
     ): SavedOutput {
+        if (customTreeUri != null) {
+            val safSaved = runCatching {
+                saveToSafFolder(
+                    context = context,
+                    treeUri = customTreeUri,
+                    displayName = displayName,
+                    mimeType = mimeType,
+                    writeBlock = { out -> out.write(bytes) },
+                    byteCount = bytes.size.toLong(),
+                )
+            }.getOrNull()
+            if (safSaved != null) return safSaved
+        }
+
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             saveViaMediaStore(
                 context = context,
@@ -66,7 +84,24 @@ object MediaStoreSaver {
         sourceFile: File,
         displayName: String,
         mimeType: String = "video/mp4",
+        customTreeUri: Uri? = null,
     ): SavedOutput {
+        if (customTreeUri != null) {
+            val safSaved = runCatching {
+                saveToSafFolder(
+                    context = context,
+                    treeUri = customTreeUri,
+                    displayName = displayName,
+                    mimeType = mimeType,
+                    writeBlock = { out ->
+                        sourceFile.inputStream().use { input -> input.copyTo(out) }
+                    },
+                    byteCount = sourceFile.length(),
+                )
+            }.getOrNull()
+            if (safSaved != null) return safSaved
+        }
+
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             saveViaMediaStore(
                 context = context,
@@ -98,6 +133,46 @@ object MediaStoreSaver {
                 filePathForExif = null,
                 byteCount = target.length(),
             )
+        }
+    }
+
+    private fun saveToSafFolder(
+        context: Context,
+        treeUri: Uri,
+        displayName: String,
+        mimeType: String,
+        writeBlock: (java.io.OutputStream) -> Unit,
+        byteCount: Long,
+    ): SavedOutput? {
+        val dir = DocumentFile.fromTreeUri(context, treeUri) ?: return null
+        if (!dir.exists() || !dir.isDirectory || !dir.canWrite()) return null
+
+        val baseNoExt = displayName.substringBeforeLast('.')
+        val ext = displayName.substringAfterLast('.', "")
+        var candidateName = displayName
+        var counter = 1
+        while (dir.findFile(candidateName) != null && counter <= 999) {
+            candidateName = if (ext.isNotEmpty()) "${baseNoExt}_$counter.$ext" else "${baseNoExt}_$counter"
+            counter++
+        }
+
+        // DocumentFile.createFile appends extension automatically for known MIME types on some providers
+        val createName = if (ext.isNotEmpty() && candidateName.endsWith(".$ext", ignoreCase = true)) {
+            candidateName.dropLast(ext.length + 1)
+        } else {
+            candidateName
+        }
+
+        val docFile = dir.createFile(mimeType, createName)
+            ?: throw IOException("Failed to create file in selected folder: $displayName")
+
+        try {
+            context.contentResolver.openOutputStream(docFile.uri)?.use(writeBlock)
+                ?: throw IOException("Failed to open output stream in selected folder: $displayName")
+            return SavedOutput(uri = docFile.uri, filePathForExif = null, byteCount = byteCount)
+        } catch (t: Throwable) {
+            runCatching { docFile.delete() }
+            throw t
         }
     }
 
